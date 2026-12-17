@@ -90,7 +90,7 @@ function Conductores() {
         <Button key={p.codigo} disabled className="pill pill-secondary flex-wrap whitespace-normal text-left">{p.provincia} <span>{p.conductores} · Muy pronto</span></Button>)}
     </nav>}
     {data.error ? <ErrorCarga /> : cerrada ?
-      <p role="status" className="mt-10 border-y border-border py-10 text-secundario">Todavía hay pocos conductores en {seleccion.provincia}. Vuelve pronto</p> : !seleccion ?
+      <p role="status" className="mt-10 border-y border-border py-10 text-secundario">Todavía no hay conductores en {seleccion.provincia}.</p> : !seleccion ?
       <p role="status" className="mt-10 py-10 text-secundario">{search.provincia ? "Esta provincia no está disponible. Elige otra provincia." : "Todavía no hay provincias abiertas. Vuelve pronto."}</p> : lista && <section aria-label={`Conductores en ${lista.provincia}`} className="mt-10">
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
           <p className="font-display text-2xl font-semibold">{lista.provincia}</p>

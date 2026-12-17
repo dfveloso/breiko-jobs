@@ -290,7 +290,7 @@ export function BuscadorConductores({
     const que = otraVez
       ? `${ack} Con eso sigue sin haber conductores suficientes.`.trim()
       : pocosEn
-        ? `Todavía hay pocos conductores en ${pocosEn}.`
+        ? `Todavía no hay conductores en ${pocosEn}.`
         : `Todavía no hay ningún ${resumen(k, listaPreguntas)} que encaje.`;
     if (alt.length) {
       decir(
@@ -428,9 +428,9 @@ export function BuscadorConductores({
     );
 
   // Lo que se puede hacer en este momento de la conversación, bajo el último mensaje del asistente.
-  const abiertas = (provincias.data?.ok ? provincias.data.datos.provincias : []).filter(
-    (p) => p.abierta,
-  );
+  const abiertas = (provincias.data?.ok ? provincias.data.datos.provincias : [])
+    .filter((p) => p.abierta)
+    .slice(0, 6); // las que más conductores tienen; el resto, en el desplegable
   const err = (k: string) =>
     campos[k] && (
       <p id={`aviso-${k}-error`} className="campo-error">

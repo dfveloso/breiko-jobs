@@ -134,7 +134,7 @@ function Asistente() {
     try { setResultado(await buscarConductores(construirBusqueda(preguntas, respuestas))); setVista("resultados"); }
     catch (e) {
       const nombreProvincia = provincia ? opcionesPregunta(provincia, respuestas).find((o) => o.valor === String(respuestas["provincia"]))?.texto : undefined;
-      setError(e instanceof ErrorAsistente && e.pocos ? `Todavía hay pocos conductores en ${e.provincia ?? nombreProvincia ?? "esta provincia"}. Vuelve pronto` : e instanceof Error ? e.message : "No hemos podido buscar los conductores.");
+      setError(e instanceof ErrorAsistente && e.pocos ? `Todavía no hay conductores en ${e.provincia ?? nombreProvincia ?? "esta provincia"}` : e instanceof Error ? e.message : "No hemos podido buscar los conductores.");
     } finally { setOcupado(""); }
   }
   const aviso = error && <p className="campo-error mt-6" role="alert">{error}</p>;
