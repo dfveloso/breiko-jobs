@@ -110,7 +110,12 @@ function Carrusel({
   conductores: ConductorResultado[];
   contactar?: string | undefined;
 }) {
-  const [ref, api] = useEmblaCarousel({ align: "start", containScroll: "trimSnaps", duration: 24 });
+  const [ref, api] = useEmblaCarousel({
+    align: "start",
+    containScroll: "trimSnaps",
+    inViewThreshold: 0.9,
+    duration: 24,
+  });
   const [actual, setActual] = useState(0);
   const [puede, setPuede] = useState({ antes: false, despues: false });
   const [visibles, setVisibles] = useState(1);
@@ -146,22 +151,6 @@ function Carrusel({
         }
       }}
     >
-      <div className="carrusel-ventana" ref={ref}>
-        <div className="carrusel-pista">
-          {conductores.map((c, i) => (
-            <div
-              className="carrusel-item"
-              key={c.ref}
-              role="group"
-              aria-roledescription="diapositiva"
-              aria-label={`${i + 1} de ${total}`}
-              style={{ animationDelay: `${Math.min(i, 4) * 70}ms` }}
-            >
-              <ResultadoTarjeta conductor={c} contactar={contactar} />
-            </div>
-          ))}
-        </div>
-      </div>
       {total > 1 && (
         <div className="carrusel-mandos">
           <button
@@ -187,6 +176,22 @@ function Carrusel({
           </button>
         </div>
       )}
+      <div className="carrusel-ventana" ref={ref}>
+        <div className="carrusel-pista">
+          {conductores.map((c, i) => (
+            <div
+              className="carrusel-item"
+              key={c.ref}
+              role="group"
+              aria-roledescription="diapositiva"
+              aria-label={`${i + 1} de ${total}`}
+              style={{ animationDelay: `${Math.min(i, 4) * 70}ms` }}
+            >
+              <ResultadoTarjeta conductor={c} contactar={contactar} />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

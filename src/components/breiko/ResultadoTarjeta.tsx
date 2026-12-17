@@ -108,13 +108,13 @@ export function ResultadoTarjeta({
       <dl className="rt-datos">
         <Dato etiqueta="Experiencia" valor={anios} />
         <Dato etiqueta="Puede empezar" valor={c.incorporacion || "No indicado"} />
-        {c.actividad.viajes > 0 && (
-          <Dato
-            etiqueta={`Con Breiko, ${c.actividad.dias} días`}
-            valor={`${c.actividad.viajes} viajes · ${c.actividad.km.toLocaleString("es-ES")} km`}
-          />
-        )}
       </dl>
+      {c.actividad.viajes > 0 && (
+        <p className="rt-actividad">
+          {c.actividad.viajes} viajes · {c.actividad.km.toLocaleString("es-ES")} km con Breiko en{" "}
+          {c.actividad.dias} días
+        </p>
+      )}
 
       <div className="rt-accion">
         {href ? (

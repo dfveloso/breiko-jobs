@@ -479,3 +479,24 @@ button.opcion:focus-visible{outline:3px solid var(--blanco);outline-offset:3px}
 }
 .bq-res-cab{max-width:none}
 .bq-res-cab .bq-sub{max-width:62em}
+/* Vuelta 3: flechas y cuenta arriba, a la vista; viajes en una línea; tarjeta más baja en el móvil. */
+.carrusel{display:flex;flex-direction:column}
+.carrusel-mandos{margin:0 0 14px}
+.rt-datos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rt-actividad{margin-top:-4px;font-size:14px;color:var(--secundario)}
+@media (min-width:768px){
+  .bq-resultados{position:relative}
+  .carrusel-mandos{position:absolute;right:0;top:-66px;margin:0}
+  .bq-res-cab{padding-right:200px}
+}
+@media (max-width:767px){
+  .carrusel-mandos{order:2;margin:16px 0 0}
+  .rt{gap:12px;padding:16px;border-radius:20px}
+  .rt-foto{width:44px;height:44px}
+  .rt-titulo{font-size:17px}
+  .rt-afinidad strong{font-size:40px}
+  .rt-afinidad p>span:not(.rt-afinidad-et){font-size:22px}
+  .rt-barra{margin-top:8px}
+  .bq-res-cab .bq-sub{font-size:15px}
+}
+@media (min-width:1024px){.bq-uno .carrusel-mandos{display:none}.bq-uno .bq-res-cab{padding-right:0}}
