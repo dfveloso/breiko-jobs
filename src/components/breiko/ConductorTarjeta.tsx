@@ -7,7 +7,7 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
   return <div><dt className="text-sm text-nota">{etiqueta}</dt><dd className="mt-1 text-base text-secundario">{children}</dd></div>;
 }
 
-export function ConductorTarjeta({ conductor: c, contactar, afinidad }: { conductor: ConductorVitrina; contactar?: string | undefined; afinidad?: { afinidad: number; encaja: string[]; no_encaja: string[] } }) {
+export function ConductorTarjeta({ conductor: c, contactar, afinidad, accion = "Contactar" }: { conductor: ConductorVitrina; contactar?: string | undefined; afinidad?: { afinidad: number; encaja: string[]; no_encaja: string[] }; accion?: string }) {
   const [fotoFallida, setFotoFallida] = useState(false);
   const actividad = actividadTexto(c.actividad);
   const href = enlaceContacto(contactar, c.ref);
@@ -46,7 +46,7 @@ export function ConductorTarjeta({ conductor: c, contactar, afinidad }: { conduc
       </dl>
       {actividad && <p className="mt-6 border-t border-border pt-4 text-base font-semibold">{actividad}</p>}
       <div className="mt-auto pt-6">
-        {href ? <Button asChild className="pill pill-primary w-full"><a href={href}>Contactar</a></Button> : <Button disabled className="pill pill-primary w-full">Contactar</Button>}
+        {href ? <Button asChild className="pill pill-primary w-full"><a href={href}>{accion}</a></Button> : <Button disabled className="pill pill-primary w-full">{accion}</Button>}
       </div>
     </article>
   );

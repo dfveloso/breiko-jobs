@@ -31,8 +31,12 @@ describe("Asistente de conductores", () => {
   it("envía el JSON de búsqueda sin reordenar perfiles", async () => { const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, provincia: "A Coruña", total: 0, conductores: [] }))); vi.stubGlobal("fetch", fetcher); await buscarConductores({ provincia: 15, puesto: "camion" }); expect(fetcher.mock.calls[0]?.[1]?.body).toBe('{"provincia":15,"puesto":"camion"}'); });
 });
 describe("Modelo de contactos", () => {
-  it("da 2 contactos al crear la cuenta", () => expect(MODELO_CONTACTOS.gratis).toBe(2));
-  it("no vende contactos sueltos", () => expect(MODELO_CONTACTOS.ventaSuelta).toBe(false));
+  it("da 3 contactos al crear la cuenta", () => expect(MODELO_CONTACTOS.gratis).toBe(3));
+  it("vende contactos sueltos a 15 € y packs de 5, 10 y 25", () => {
+    expect(MODELO_CONTACTOS.ventaSuelta).toBe(true);
+    expect(MODELO_CONTACTOS.precioSuelto).toBe(15);
+    expect(MODELO_CONTACTOS.packs.map((p) => [p.contactos, p.precio])).toEqual([[5, 65], [10, 119], [25, 249]]);
+  });
   it("incluye de 1 a 10 contactos mensuales con PRO desde 9 euros", () => expect([MODELO_CONTACTOS.proMin, MODELO_CONTACTOS.proMax, MODELO_CONTACTOS.proDesde]).toEqual([1, 10, 9]));
   it("devuelve el contacto si no responde en 72 horas", () => expect(MODELO_CONTACTOS.devolucionHoras).toBe(72));
 });

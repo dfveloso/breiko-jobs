@@ -6,7 +6,7 @@ export function ComoContactar() {
     <ol className="mt-6 grid gap-6 text-base text-secundario md:grid-cols-3">
       <li><span className="mb-3 block font-display text-2xl text-blanco" aria-hidden="true">1.</span>Entra o regístrate gratis en Breiko Fleet: tienes {MODELO_CONTACTOS.gratis} contactos gratis.</li>
       <li><span className="mb-3 block font-display text-2xl text-blanco" aria-hidden="true">2.</span>Le haces tu propuesta con el sueldo y las condiciones. Él decide si acepta.</li>
-      <li><span className="mb-3 block font-display text-2xl text-blanco" aria-hidden="true">3.</span>Solo cuenta como contacto si acepta. Si no responde en {MODELO_CONTACTOS.devolucionHoras} horas, te lo devolvemos. Después, con Breiko PRO tienes contactos cada mes.</li>
+      <li><span className="mb-3 block font-display text-2xl text-blanco" aria-hidden="true">3.</span>Solo cuenta como contacto si acepta. Si no responde en {MODELO_CONTACTOS.devolucionHoras} horas, te lo devolvemos. Después, compras contactos sueltos ({MODELO_CONTACTOS.precioSuelto} € + IVA) o en pack, o con Breiko PRO tienes contactos cada mes.</li>
     </ol>
   </section>;
 }

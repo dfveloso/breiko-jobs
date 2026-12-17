@@ -236,7 +236,7 @@ export function ComoFunciona() {
   } else if (paso === 3) {
     h = "Contactas solo con quien te interesa";
     texto =
-      "Cada contacto te enseña un perfil completo y abre un chat con ese conductor. Tienes 2 gratis al crear tu cuenta de empresa; después, con Breiko PRO tu plan trae contactos cada mes. Eliges tú a quién contactar, viendo antes cuánto encaja.";
+      "Cada contacto te enseña un perfil completo y abre un chat con ese conductor. Tienes 3 gratis al crear tu cuenta de empresa; después, los compras sueltos o en pack, o Breiko PRO te trae contactos cada mes. Eliges tú a quién contactar, viendo antes cuánto encaja.";
     demo = (
       <div className="cf-panel" aria-live="polite">
         {desbloqueado ? (
@@ -404,13 +404,21 @@ export function ComoFunciona() {
             Cuánto te costaría
           </h2>
           <p className="cf-p">
-            Publicar no cuesta nada. Al crear tu cuenta de empresa tienes 2 contactos gratis.
-            Después, Breiko PRO trae contactos cada mes; si se te quedan cortos, subes de plan.
+            Publicar no cuesta nada. Al crear tu cuenta de empresa tienes 3 contactos gratis.
+            Después, compras los que necesites, sueltos o en pack, o te suscribes a Breiko PRO y tienes contactos cada mes.
           </p>
           <ul className="cf-bonos">
             <li>
-              <span>2 primeros contactos</span>
+              <span>3 primeros contactos</span>
               <strong>Gratis</strong>
+            </li>
+            <li>
+              <span>Contacto suelto</span>
+              <strong>15 € + IVA</strong>
+            </li>
+            <li>
+              <span>Pack de 5, 10 o 25 contactos</span>
+              <strong>Desde 65 € + IVA</strong>
             </li>
             <li>
               <span>Breiko PRO, con 1 a 10 al mes</span>
