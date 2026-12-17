@@ -414,11 +414,11 @@ export function ComoFunciona() {
             </li>
             <li>
               <span>Contacto suelto</span>
-              <strong>15 € + IVA</strong>
+              <strong>15&nbsp;€ + IVA</strong>
             </li>
             <li>
               <span>Pack de 5, 10 o 25 contactos</span>
-              <strong>Desde 65 € + IVA</strong>
+              <strong>Desde 65&nbsp;€ + IVA</strong>
             </li>
             <li>
               <span>Breiko PRO, con 1 a 10 al mes</span>

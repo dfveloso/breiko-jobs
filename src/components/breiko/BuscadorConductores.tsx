@@ -112,7 +112,13 @@ export function BuscadorConductores({
   }
   async function interpretar(e: FormEvent) {
     e.preventDefault();
-    if (!texto.trim() || ocupado) return;
+    if (ocupado) return;
+    if (!texto.trim()) {
+      setError(
+        "Escribe qué conductor necesitas: por ejemplo, dónde, qué va a conducir y con qué carné.",
+      );
+      return;
+    }
     setError("");
     setOcupado("leyendo");
     try {
@@ -442,6 +448,7 @@ export function BuscadorConductores({
               name="email"
               type="email"
               inputMode="email"
+              autoCapitalize="none"
               autoComplete="email"
               spellCheck={false}
               className="campo"
@@ -554,11 +561,12 @@ export function BuscadorConductores({
           </label>
           <textarea
             id="necesidad"
+            name="necesidad"
             className="campo campo-area"
             maxLength={MAX_TEXTO}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Ej.: Conductor de tráiler para frigorífico en Vigo, fuera entre semana, con CAP"
+            placeholder="Ej.: Conductor de tráiler para frigorífico en Vigo, fuera entre semana, con CAP…"
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                 e.currentTarget.form?.requestSubmit();
@@ -571,7 +579,7 @@ export function BuscadorConductores({
         </div>
         {aviso}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <button type="submit" disabled={!texto.trim()} className="pill pill-primary">
+          <button type="submit" className="pill pill-primary">
             Buscar conductores
           </button>
           <Link to="/conductores/asistente" className="text-base underline underline-offset-4">
