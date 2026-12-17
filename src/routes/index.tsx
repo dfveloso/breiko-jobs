@@ -37,7 +37,7 @@ function Index() {
   const enConversacion = vista !== "inicio" || !!inicial;
   return (
     <div className="min-h-screen bg-noche">
-      <SiteHeader />
+      <SiteHeader sinFranja />
       {!enConversacion && (
         <>
           <div className="fondos" aria-hidden="true">

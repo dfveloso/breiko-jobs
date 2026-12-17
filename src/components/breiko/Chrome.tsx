@@ -30,7 +30,8 @@ function ListaProductos({ id }: { id: string }) {
   );
 }
 
-export function SiteHeader() {
+/** sinFranja: en la portada, sin fondo y sin quedarse fija, encima de la foto (17/12/2026). */
+export function SiteHeader({ sinFranja = false }: { sinFranja?: boolean } = {}) {
   const [open, setOpen] = useState<null | "prod" | "movil">(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -42,7 +43,7 @@ export function SiteHeader() {
   }, []);
   const lnk = "rounded-full px-3 py-2 text-base font-medium text-blanco hover:bg-white/10";
   return (
-    <header className="site-header fixed inset-x-0 top-0 z-50 h-[72px] backdrop-blur-md">
+    <header className={sinFranja ? "site-header-libre absolute inset-x-0 top-0 z-50 h-[72px]" : "site-header fixed inset-x-0 top-0 z-50 h-[72px] backdrop-blur-md"}>
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-blanco focus:px-4 focus:py-2 focus:text-noche">Saltar al contenido</a>
       <nav ref={ref} className="flex h-full items-center justify-between gap-2 px-[clamp(16px,4vw,56px)]" aria-label="Principal">
         <span className="flex min-w-0 items-center gap-3">
@@ -52,7 +53,6 @@ export function SiteHeader() {
           <a href="/" className="flex items-center gap-2 font-display text-[20px] font-semibold [font-stretch:108%]"><Cuadro c="bg-jobs" />Jobs</a>
         </span>
         <div className="flex items-center gap-1 sm:gap-2">
-          <Button asChild variant="ghost" className={`hidden md:inline-flex ${lnk}`}><Link to="/conductores">Conductores disponibles</Link></Button>
           <div className="relative hidden md:block">
             <button type="button" aria-expanded={open === "prod"} aria-controls="menu-productos" onClick={() => setOpen(open === "prod" ? null : "prod")} className={`flex items-center gap-1 ${lnk}`}>
               Productos <ChevronDown className={`h-4 w-4 transition-transform ${open === "prod" ? "rotate-180" : ""}`} aria-hidden="true" />
@@ -65,7 +65,6 @@ export function SiteHeader() {
             </button>
             {open === "movil" && (
               <div id="menu-movil" className="absolute right-0 top-12 z-50 w-[min(20rem,calc(100vw-32px))] rounded-2xl border border-white/15 bg-panel p-2 shadow-2xl">
-                <Button asChild variant="ghost" className="h-auto w-full justify-start px-3 py-3 text-base text-blanco"><Link to="/conductores" onClick={() => setOpen(null)}>Conductores disponibles</Link></Button>
                 <p className="px-3 pt-2 text-sm text-nota">Productos</p>
                 {PRODUCTS.map((p) => (
                   <a key={p.id} href={p.href} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/10"><Cuadro c={p.color} />Breiko {p.nombre}</a>

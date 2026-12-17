@@ -68,6 +68,7 @@
 .velo-der{opacity:0;background:linear-gradient(270deg,rgba(10,18,34,.88) 0%,rgba(10,18,34,.72) 36%,rgba(10,18,34,.15) 66%,rgba(10,18,34,0) 100%),linear-gradient(0deg,rgba(10,18,34,.45),rgba(10,18,34,0) 30%)}
 .portada{position:relative;z-index:2;overflow-x:clip}
 .site-header{background:var(--cabecera)}
+.site-header-libre{text-shadow:0 1px 12px rgba(0,0,0,.45)}
 html{scroll-padding-top:112px;scroll-padding-bottom:var(--cookie-reserve)}
 .escena{min-height:150vh;padding:112px clamp(16px,4vw,56px);display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:48px;align-items:start}
 .escena:first-child{padding-bottom:calc(112px + var(--cookie-reserve))}

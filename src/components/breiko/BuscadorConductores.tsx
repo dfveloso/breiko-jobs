@@ -416,12 +416,7 @@ export function BuscadorConductores({
             ))}
           </div>
           <p className="chat-otras">
-            ¿Prefieres que te escriban ellos? <Link to="/publicar">Publica una oferta gratis</Link>{" "}
-            o{" "}
-            <Link to="/conductores" search={{ provincia: undefined, pagina: undefined }}>
-              mira todos los conductores
-            </Link>
-            .
+            ¿Prefieres que te escriban ellos? <Link to="/publicar">Publica una oferta gratis</Link>.
           </p>
         </div>
       </section>
@@ -635,13 +630,6 @@ export function BuscadorConductores({
       <div className="chat-chips">
         <Link to="/publicar" className="chat-chip">
           Publicar una oferta
-        </Link>
-        <Link
-          to="/conductores"
-          search={{ provincia: undefined, pagina: undefined }}
-          className="chat-chip"
-        >
-          Ver todos los conductores
         </Link>
       </div>
     );

@@ -427,9 +427,6 @@ export function ComoFunciona() {
           </ul>
         </div>
         <div className="cf-panel">
-          <Link to="/conductores" className="pill pill-primary cf-boton">
-            Ver conductores disponibles
-          </Link>
           <Link to="/publicar" className="pill pill-primary cf-boton">
             Publicar una oferta
           </Link>
