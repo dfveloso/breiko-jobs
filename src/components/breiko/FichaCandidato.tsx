@@ -304,6 +304,10 @@ export function FichaCandidato({
           <li>
             <Check aria-hidden="true" /> Tu búsqueda sigue ahí para ver al resto de candidatos.
           </li>
+          <li>
+            <Check aria-hidden="true" /> Le haces una oferta y, si acepta en 72 horas, ves sus
+            datos. Los 3 primeros contactos son gratis.
+          </li>
         </ul>
       </div>
     );
@@ -378,7 +382,7 @@ export function FichaCandidato({
             etiqueta="Razón social"
             autoComplete="organization"
             maxLength={150}
-            placeholder="Transportes Ejemplo S.L."
+            placeholder="Ej.: Transportes Ejemplo S.L."
             error={errores["nombre"]}
           />
           <div className="fc-dos">
@@ -390,7 +394,7 @@ export function FichaCandidato({
               autoComplete="off"
               spellCheck={false}
               maxLength={14}
-              placeholder="B12345678"
+              placeholder="Ej.: B12345678"
               error={errores["cif"]}
             />
             <Campo
@@ -401,7 +405,7 @@ export function FichaCandidato({
               inputMode="tel"
               autoComplete="tel"
               maxLength={20}
-              placeholder="600 000 000"
+              placeholder="Ej.: 600 000 000"
               opcional
             />
           </div>
@@ -418,7 +422,7 @@ export function FichaCandidato({
             autoCapitalize="none"
             spellCheck={false}
             maxLength={190}
-            placeholder="gestor@empresa.com"
+            placeholder="Ej.: gestor@empresa.com"
             error={errores["email"]}
             nota="Si este correo ya tiene una cuenta personal en Breiko, pasará a ser la de la empresa. Usa otro si quieres seguir conduciendo con tu cuenta personal."
           />
