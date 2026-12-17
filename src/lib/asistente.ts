@@ -18,7 +18,11 @@ export type AlternativaAsistente = z.infer<typeof alternativaSchema>;
 const resultadosSchema = z.object({
   ok: z.literal(true), provincia: z.string(), total: z.number(), contactar: z.string().optional(),
   criterios: respuestasSchema.optional(), alternativas: z.array(alternativaSchema).default([]),
-  conductores: z.array(conductorSchema.extend({ afinidad: z.number(), encaja: z.array(z.string()), no_encaja: z.array(z.string()) })),
+  conductores: z.array(conductorSchema.extend({
+    afinidad: z.number(), encaja: z.array(z.string()), no_encaja: z.array(z.string()),
+    // Por dónde se mueve: [lat, lng, intensidad 1-5], sin la zona de su casa. Vacío si no tiene.
+    zonas: z.array(z.tuple([z.number(), z.number(), z.number()])).catch([]).default([]),
+  })),
 });
 export type PreguntaAsistente = z.infer<typeof preguntaSchema>;
 export type RespuestasAsistente = z.infer<typeof respuestasSchema>;
