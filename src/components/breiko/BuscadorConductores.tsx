@@ -17,7 +17,7 @@ import React, {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { ComoContactar } from "@/components/breiko/ComoContactar";
+import { FichaCandidato } from "@/components/breiko/FichaCandidato";
 import { EsperaBusqueda } from "@/components/breiko/EsperaBusqueda";
 import { ResultadoTarjeta, type ConductorResultado } from "@/components/breiko/ResultadoTarjeta";
 import {
@@ -105,10 +105,10 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 /** El carrusel de resultados: deslizar, flechas, teclado y «2 de 6». */
 function Carrusel({
   conductores,
-  contactar,
+  onVer,
 }: {
   conductores: ConductorResultado[];
-  contactar?: string | undefined;
+  onVer: (c: ConductorResultado) => void;
 }) {
   const [ref, api] = useEmblaCarousel({
     align: "start",
@@ -187,7 +187,7 @@ function Carrusel({
               aria-label={`${i + 1} de ${total}`}
               style={{ animationDelay: `${Math.min(i, 4) * 70}ms` }}
             >
-              <ResultadoTarjeta conductor={c} contactar={contactar} />
+              <ResultadoTarjeta conductor={c} onVer={onVer} />
             </div>
           ))}
         </div>
@@ -218,6 +218,7 @@ export function BuscadorConductores({
   const [pregunta, setPregunta] = useState<Pregunta>("provincia");
   const [hechas, setHechas] = useState<Pregunta[]>([]); // las que se han preguntado en esta búsqueda, para «Atrás»
   const [resultado, setResultado] = useState<ResultadosAsistente>();
+  const [ficha, setFicha] = useState<ConductorResultado | null>(null);
   const [alternativas, setAlternativas] = useState<AlternativaAsistente[]>([]);
   const [mensaje, setMensaje] = useState<ReactNode>(null); // lo que se dice arriba de lo que toca hacer
   const [acuse, setAcuse] = useState(""); // «Anotado: con CAP.» tras afinar
@@ -625,15 +626,16 @@ export function BuscadorConductores({
           </h2>
           <p className="bq-sub">
             {acuse && <span className="bq-acuse">{acuse} </span>}
-            Del que más encaja al que menos. Pulsa «Ver candidato» para ver su perfil y contactar:
-            si no tienes cuenta, la creas gratis y tienes {MODELO_CONTACTOS.gratis} contactos
-            gratis.
+            Del que más encaja al que menos. Abre su perfil completo y contacta: la cuenta es gratis
+            y los {MODELO_CONTACTOS.gratis} primeros contactos, también.
           </p>
         </div>
-        <Carrusel conductores={resultado.conductores} contactar={resultado.contactar} />
-        <div className="bq-ancho">
-          <ComoContactar />
-        </div>
+        <Carrusel conductores={resultado.conductores} onVer={setFicha} />
+        <FichaCandidato
+          conductor={ficha}
+          contactar={resultado.contactar}
+          onClose={() => setFicha(null)}
+        />
       </div>
     );
 

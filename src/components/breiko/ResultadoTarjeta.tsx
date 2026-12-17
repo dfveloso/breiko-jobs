@@ -4,7 +4,6 @@
 import { Check, LockKeyhole, MapPin, UserRound } from "lucide-react";
 import { useState } from "react";
 import { MapaZonas } from "@/components/breiko/MapaZonas";
-import { enlaceContacto } from "@/lib/vitrina";
 import type { ResultadosAsistente } from "@/lib/asistente";
 
 export type ConductorResultado = ResultadosAsistente["conductores"][number];
@@ -20,13 +19,12 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 
 export function ResultadoTarjeta({
   conductor: c,
-  contactar,
+  onVer,
 }: {
   conductor: ConductorResultado;
-  contactar?: string | undefined;
+  onVer: (c: ConductorResultado) => void;
 }) {
   const [fotoFallida, setFotoFallida] = useState(false);
-  const href = enlaceContacto(contactar, c.ref);
   const anios = `${c.anios_experiencia} ${c.anios_experiencia === 1 ? "año" : "años"}`;
   const donde = c.provincia
     ? c.provincia + (c.tambien_en.length ? ` · también ${c.tambien_en.slice(0, 2).join(", ")}` : "")
@@ -117,13 +115,14 @@ export function ResultadoTarjeta({
       )}
 
       <div className="rt-accion">
-        {href ? (
-          <a className="pill pill-primary w-full" href={href}>
-            Ver candidato
-          </a>
-        ) : (
-          <span className="pill pill-primary w-full opacity-50">Ver candidato</span>
-        )}
+        <button
+          type="button"
+          className="pill pill-primary w-full"
+          onClick={() => onVer(c)}
+          aria-describedby={h}
+        >
+          Ver candidato
+        </button>
       </div>
     </article>
   );
