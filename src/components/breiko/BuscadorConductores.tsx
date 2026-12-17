@@ -384,7 +384,6 @@ export function BuscadorConductores({
             ? "Añade o cambia algo: con CAP, fuera entre semana…"
             : "Ej.: Conductor de tráiler para frigorífico en Vigo, con CAP…"
         }
-        aria-describedby="necesidad-nota"
       />
       <button
         type="submit"
@@ -395,11 +394,6 @@ export function BuscadorConductores({
         <ArrowUp className="h-5 w-5" aria-hidden="true" strokeWidth={2.5} />
       </button>
     </form>
-  );
-  const nota = (
-    <p id="necesidad-nota" className="chat-pie">
-      Lo lee una IA solo para entender tu búsqueda. No escribas datos personales.
-    </p>
   );
 
   if (!empezada)
@@ -414,7 +408,6 @@ export function BuscadorConductores({
             contactos son gratis.
           </p>
           {compositorUI}
-          {nota}
           <div className="chat-chips" role="group" aria-label="Ejemplos de búsqueda">
             {SUGERENCIAS.map((s) => (
               <button key={s} type="button" className="chat-chip" onClick={() => void enviar(s)}>
@@ -710,10 +703,7 @@ export function BuscadorConductores({
         </div>
       )}
       <div className="chat-dock">
-        <div className="chat-columna">
-          {compositorUI}
-          {nota}
-        </div>
+        <div className="chat-columna">{compositorUI}</div>
       </div>
     </section>
   );

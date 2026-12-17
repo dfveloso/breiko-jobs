@@ -336,3 +336,6 @@ select.campo option{background:var(--panel);color:var(--blanco)}
 @media (max-width:760px){.chat{padding-top:88px}.chat-inicio{justify-content:flex-start;padding-top:120px}.chat-inicio .chat-sub{font-size:17px}.chat-tu,.chat-bot{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.chat-entra{animation:none}.chat-escribe span{animation:none}}
 .chat-inicio .chat-chip{text-align:center;justify-content:center}
+/* Portada en chat: la foto de la flota detrás, oscurecida por igual para que el título centrado y el cuadro se lean. */
+.velo-centro{background:radial-gradient(ellipse 70% 60% at 50% 45%,rgba(10,18,34,.86) 0%,rgba(10,18,34,.7) 60%,rgba(10,18,34,.55) 100%),linear-gradient(0deg,rgba(10,18,34,.9),rgba(10,18,34,0) 35%)}
+.chat-inicio .chat-compositor{background:rgba(15,27,51,.92)}
