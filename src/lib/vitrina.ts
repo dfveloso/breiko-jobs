@@ -12,9 +12,9 @@ export const conductorSchema = z.object({
   ref: z.string(), nombre: z.string(), foto: z.string().nullable(), resumen: z.string(),
   carnes: z.array(z.string()), anios_experiencia: z.number(), experiencia: z.array(z.string()),
   certificados: z.array(z.string()), rutas: z.array(z.string()), noches_fuera: z.string().nullable(),
-  especialidades: z.array(z.string()), provincia: z.string(), tambien_en: z.array(z.string()),
+  especialidades: z.array(z.string()), provincia: z.string().nullable(), tambien_en: z.array(z.string()),
   incorporacion: z.string(), nuevo: z.boolean(),
-  actividad: z.object({ viajes: z.number(), km: z.number(), pct_larga: z.number(), dias: z.number() }),
+  actividad: z.object({ viajes: z.number(), km: z.number(), pct_larga: z.number().nullable(), dias: z.number() }),
 });
 const provinciasSchema = z.object({ ok: z.literal(true), minimo: z.number(), provincias: z.array(provinciaSchema) });
 const listaSchema = z.object({

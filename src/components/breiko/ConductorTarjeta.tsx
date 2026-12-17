@@ -41,7 +41,9 @@ export function ConductorTarjeta({ conductor: c, contactar, afinidad, accion = "
         <Dato etiqueta="Rutas que acepta">{c.rutas.join(" · ") || "No indicado"}</Dato>
         <Dato etiqueta="Noches fuera">{c.noches_fuera || "No indicado"}</Dato>
         {c.especialidades.length > 0 && <Dato etiqueta="Le interesa">{c.especialidades.join(", ")}</Dato>}
-        <Dato etiqueta="Vive en">{c.provincia}{c.tambien_en.length > 0 ? `; también trabajaría en ${c.tambien_en.join(", ")}` : ""}</Dato>
+        {c.provincia ? (
+          <Dato etiqueta="Vive en">{c.provincia}{c.tambien_en.length > 0 ? `; también trabajaría en ${c.tambien_en.join(", ")}` : ""}</Dato>
+        ) : c.tambien_en.length > 0 && <Dato etiqueta="Trabajaría en">{c.tambien_en.join(", ")}</Dato>}
         <Dato etiqueta="Puede empezar">{c.incorporacion || "No indicado"}</Dato>
       </dl>
       {actividad && <p className="mt-6 border-t border-border pt-4 text-base font-semibold">{actividad}</p>}
