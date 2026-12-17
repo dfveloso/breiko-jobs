@@ -302,7 +302,7 @@ select.campo option{background:var(--panel);color:var(--blanco)}
 .chat-hilo{display:flex;flex-direction:column;gap:28px;padding-bottom:32px}
 .chat-tu{align-self:flex-end;max-width:85%;padding:12px 18px;border-radius:22px 22px 6px 22px;background:var(--panel);font-size:17px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-bot{display:grid;grid-template-columns:28px minmax(0,1fr);gap:14px;align-items:start;font-size:17px;line-height:1.55;color:var(--secundario)}
-.chat-bot>.chat-marca{width:28px;height:28px;border-radius:8px;background:var(--jobs);display:grid;place-items:center;color:var(--noche);margin-top:1px}
+.chat-bot>.chat-marca{width:28px;height:28px;border-radius:8px;background:var(--jobs);display:grid;place-items:center;color:var(--noche);margin-top:1px;font-family:var(--font-display);font-weight:800;font-size:15px;line-height:1}
 .chat-bot p+p{margin-top:8px}
 .chat-bot strong{color:var(--blanco);font-weight:600}
 .chat-entra{animation:entra .3s cubic-bezier(.2,.7,.2,1) both}

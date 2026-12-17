@@ -56,12 +56,33 @@ function resumen(k: RespuestasAsistente, preguntas?: PreguntaAsistente[]) {
   return `conductor ${puesto}${carnet}${prov ? ` en ${prov}` : ""}`.replace(/\s+/g, " ").trim();
 }
 
+/** «duerme en casa, con CAP»: lo que cambia entre dos búsquedas, con los textos de las preguntas. */
+function cambios(
+  antes: RespuestasAsistente,
+  despues: RespuestasAsistente,
+  preguntas?: PreguntaAsistente[],
+) {
+  const partes: string[] = [];
+  for (const [c, v] of Object.entries(despues)) {
+    if (JSON.stringify(antes[c]) === JSON.stringify(v) || v === null || v === undefined) continue;
+    const p = preguntas?.find((x) => x.clave === c);
+    const ops = p
+      ? ((p.depende ? p.opciones_por?.[String(despues[p.depende])] : p.opciones) ?? [])
+      : [];
+    const txt = (x: unknown) => ops.find((o) => o.valor === String(x))?.texto ?? String(x);
+    if (c === "provincia") partes.push(`en ${nombreProvincia(v) ?? v}`);
+    else if (c === "sueldo") partes.push(`${v} € de sueldo`);
+    else if (Array.isArray(v)) partes.push(v.map(txt).join(", "));
+    else partes.push(txt(v).toLowerCase());
+  }
+  return partes.join("; ");
+}
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 function Marca() {
   return (
     <span className="chat-marca" aria-hidden="true">
-      <svg width="14" height="14" viewBox="0 0 14 14">
-        <rect x="1" y="1" width="12" height="12" rx="3" fill="currentColor" />
-      </svg>
+      B
     </span>
   );
 }
@@ -94,6 +115,8 @@ export function BuscadorConductores({
   const finRef = useRef<HTMLDivElement>(null);
   const yaMostrados = useRef(false); // la segunda vez, una respuesta corta
   const cuadro = useRef<HTMLTextAreaElement>(null);
+  const acuse = useRef(""); // «Anotado: …», delante de la siguiente respuesta
+  const ultimoSin = useRef("");
   const seguirEscribiendo = useRef(false);
   const empezada = hilo.length > 0 || ocupado !== "";
   const listaPreguntas = preguntas.data?.preguntas;
@@ -160,7 +183,7 @@ export function BuscadorConductores({
     setOcupado("leyendo");
     try {
       // Se lee solo lo nuevo y se suma a lo que ya había: «y con CAP» no cambia la provincia elegida.
-      const { respuestas } = await interpretarTexto(nuevo);
+      const [{ respuestas }] = await Promise.all([interpretarTexto(nuevo), espera(500)]);
       // La provincia se respeta aunque esté cerrada: así se llega a las alternativas y al aviso.
       const k = listaPreguntas
         ? construirBusqueda(listaPreguntas, respuestas)
@@ -170,7 +193,14 @@ export function BuscadorConductores({
         if (v === null || (Array.isArray(v) && !v.length) || v === 0) delete k[c];
       setOcupado("");
       // Lo que ya se había elegido con botones y ahora no se menciona, se mantiene.
-      seguir({ ...criterios, ...k });
+      const nuevos = { ...criterios, ...k };
+      if (hilo.length) {
+        const c = cambios(criterios, nuevos, listaPreguntas);
+        acuse.current = c
+          ? `Anotado: ${c}.`
+          : "No he sacado nada nuevo de eso, así que sigo con lo que tenía.";
+      }
+      seguir(nuevos);
     } catch (err) {
       setOcupado("");
       decir(
@@ -191,13 +221,15 @@ export function BuscadorConductores({
     setCriterios(k);
     setOcupado("buscando");
     try {
-      const r = await buscarConductores(k);
+      const [r] = await Promise.all([buscarConductores(k), espera(700)]); // que se vea que está buscando
+      const ack = acuse.current;
+      acuse.current = "";
       setResultado(r);
       if (r.total > 0 && yaMostrados.current) {
         decir(
           "bot",
           <p>
-            Con eso,{" "}
+            {ack} Con eso,{" "}
             <strong>
               {r.total} {r.total === 1 ? "conductor" : "conductores"}
             </strong>{" "}
@@ -225,10 +257,15 @@ export function BuscadorConductores({
           </>,
         );
         setVista("resultados");
-      } else sinConductores(k, undefined, r.alternativas);
+      } else sinConductores(k, undefined, r.alternativas, ack);
     } catch (err) {
       if (err instanceof ErrorAsistente && err.pocos)
-        sinConductores(k, err.provincia ?? nombreProvincia(k["provincia"]), err.alternativas);
+        sinConductores(
+          k,
+          err.provincia ?? nombreProvincia(k["provincia"]),
+          err.alternativas,
+          acuse.current,
+        );
       else {
         decir(
           "bot",
@@ -237,6 +274,7 @@ export function BuscadorConductores({
         setVista("error");
       }
     } finally {
+      acuse.current = "";
       setOcupado("");
     }
   }
@@ -244,13 +282,24 @@ export function BuscadorConductores({
     k: RespuestasAsistente,
     pocosEn: string | undefined,
     alt: AlternativaAsistente[],
+    ack = "",
   ) {
     setAlternativas(alt);
-    const que = pocosEn
-      ? `Todavía hay pocos conductores en ${pocosEn}.`
-      : `Todavía no hay ningún ${resumen(k, listaPreguntas)} que encaje.`;
+    const otraVez = ultimoSin.current === (pocosEn ?? resumen(k, listaPreguntas));
+    ultimoSin.current = pocosEn ?? resumen(k, listaPreguntas);
+    const que = otraVez
+      ? `${ack} Con eso sigue sin haber conductores suficientes.`.trim()
+      : pocosEn
+        ? `Todavía hay pocos conductores en ${pocosEn}.`
+        : `Todavía no hay ningún ${resumen(k, listaPreguntas)} que encaje.`;
     if (alt.length) {
-      decir("bot", <p>{que} Con uno de estos cambios sí los hay:</p>);
+      decir(
+        "bot",
+        <p>
+          {otraVez ? que : `${ack} ${que}`.trim()}{" "}
+          {otraVez ? "Lo que sí funcionaría:" : "Con uno de estos cambios sí los hay:"}
+        </p>,
+      );
       setVista("afinar");
     } else pedirDatos(que);
   }
