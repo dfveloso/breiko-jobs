@@ -1,9 +1,11 @@
-// Portada de Breiko Jobs (17/12/2026): la empresa describe qué conductor necesita y se lo buscamos.
-// Con la provincia ya se busca; si falta, se pregunta solo lo mínimo (provincia y qué va a conducir).
-// Sin conductores, se proponen cambios que sí tienen (otra provincia, otro carné) y, si nada vale,
-// se deja un aviso: correo automático cuando entre alguien que encaje y aviso al equipo (accion=avisarme).
+// Portada de Breiko Jobs (17/12/2026): una conversación con el asistente, como un chat.
+// La empresa describe qué conductor necesita; con la provincia ya se busca y, si falta, se pregunta solo lo mínimo
+// (provincia y qué va a conducir). Sin conductores se proponen cambios que sí tienen (otra provincia, otro carné) y,
+// si nada vale, se deja un aviso: correo automático cuando entre alguien que encaje y aviso al equipo (accion=avisarme).
+// Lo que se escribe después se suma a lo que ya había y se vuelve a buscar, como en una conversación.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowUp } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ConductorTarjeta } from "@/components/breiko/ConductorTarjeta";
 import { ComoContactar } from "@/components/breiko/ComoContactar";
@@ -24,14 +26,23 @@ import {
 import { obtenerProvincias } from "@/lib/vitrina";
 import { LINKS, nombreProvincia, PROVINCIAS_INE } from "@/lib/provincias";
 
-type Vista = "inicio" | "provincia" | "puesto" | "resultados" | "afinar" | "aviso" | "avisado";
+export type Vista =
+  "inicio" | "provincia" | "puesto" | "resultados" | "afinar" | "aviso" | "avisado" | "error";
+type Mensaje = { id: number; de: "tu" | "bot"; texto: ReactNode };
+
 const SESSION = "bb-jobs-portada";
 const PUESTOS = [
   { valor: "camion", texto: "Camión" },
   { valor: "autobus", texto: "Autobús o autocar" },
 ];
+// Ejemplos para empezar sin pensar (también enseñan qué se puede pedir).
+const SUGERENCIAS = [
+  "Tráiler frigorífico en Vigo, fuera entre semana",
+  "Conductor C+E para nacional en Madrid",
+  "Autobús escolar en Sevilla, media jornada",
+];
 
-/** «conductor de camión con C+E en A Coruña»: la búsqueda en una línea, para los títulos y el aviso. */
+/** «conductor de camión con C+E en A Coruña»: la búsqueda en una línea. */
 function resumen(k: RespuestasAsistente, preguntas?: PreguntaAsistente[]) {
   const nombreCarnet = (v: string) =>
     preguntas
@@ -45,6 +56,16 @@ function resumen(k: RespuestasAsistente, preguntas?: PreguntaAsistente[]) {
   return `conductor ${puesto}${carnet}${prov ? ` en ${prov}` : ""}`.replace(/\s+/g, " ").trim();
 }
 
+function Marca() {
+  return (
+    <span className="chat-marca" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 14 14">
+        <rect x="1" y="1" width="12" height="12" rx="3" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
 export function BuscadorConductores({
   busquedaInicial,
   onVista,
@@ -53,7 +74,7 @@ export function BuscadorConductores({
   onVista?: (v: Vista) => void;
 }) {
   // Las preguntas solo sirven para limpiar lo que entiende la IA: la portada no espera por ellas.
-  const preguntas = useQuery({ ...asistenteQueryOptions, enabled: true });
+  const preguntas = useQuery(asistenteQueryOptions);
   const provincias = useQuery({
     queryKey: ["vitrina-provincias"],
     queryFn: ({ signal }) => obtenerProvincias(signal),
@@ -61,26 +82,41 @@ export function BuscadorConductores({
     retry: false,
   });
   const [vista, setVista] = useState<Vista>("inicio");
+  const [hilo, setHilo] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [criterios, setCriterios] = useState<RespuestasAsistente>({});
   const [ocupado, setOcupado] = useState<"" | "leyendo" | "buscando" | "enviando">("");
-  const [error, setError] = useState("");
   const [resultado, setResultado] = useState<ResultadosAsistente>();
   const [alternativas, setAlternativas] = useState<AlternativaAsistente[]>([]);
-  const [pocosEn, setPocosEn] = useState<string>();
   const [campos, setCampos] = useState<Record<string, string>>({});
-  const [avisadoA, setAvisadoA] = useState("");
-  const titulo = useRef<HTMLHeadingElement>(null);
-  const cambiada = useRef(false);
+  const [errorAviso, setErrorAviso] = useState("");
+  const idRef = useRef(0);
+  const finRef = useRef<HTMLDivElement>(null);
+  const yaMostrados = useRef(false); // la segunda vez, una respuesta corta
+  const cuadro = useRef<HTMLTextAreaElement>(null);
+  const seguirEscribiendo = useRef(false);
+  const empezada = hilo.length > 0 || ocupado !== "";
+  const listaPreguntas = preguntas.data?.preguntas;
+
+  const decir = (de: Mensaje["de"], t: ReactNode) =>
+    setHilo((h) => [...h, { id: ++idRef.current, de, texto: t }]);
 
   useEffect(() => {
     try {
       const t = JSON.parse(sessionStorage.getItem(SESSION) ?? "null")?.texto;
-      if (typeof t === "string") setTexto(t.slice(0, MAX_TEXTO));
+      if (typeof t === "string" && !busquedaInicial) setTexto(t.slice(0, MAX_TEXTO));
     } catch {
       /* sin almacenamiento */
     }
-    if (busquedaInicial) void buscar(busquedaInicial);
+    if (busquedaInicial) {
+      decir(
+        "bot",
+        <p>
+          Hola de nuevo. Miro si ya hay conductores para tu búsqueda de {resumen(busquedaInicial)}.
+        </p>,
+      );
+      void buscar(busquedaInicial);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -90,81 +126,145 @@ export function BuscadorConductores({
       /* sin almacenamiento */
     }
   }, [texto]);
-  // Enviar el aviso no cambia de pantalla: el foco se queda en el formulario (o va al campo con error).
-  const pantalla = ocupado === "enviando" ? "" : ocupado;
+  useEffect(() => onVista?.(empezada ? vista : "inicio"), [vista, empezada, onVista]);
+  // Cada mensaje nuevo se ve entero, como en un chat.
   useEffect(() => {
-    onVista?.(vista);
-    if (!cambiada.current) {
-      cambiada.current = true;
-      return;
-    } // al cargar la portada no se roba el foco
-    titulo.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [vista, pantalla, onVista]);
+    if (!empezada) return;
+    const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    finRef.current?.scrollIntoView({ block: "end", behavior: suave ? "smooth" : "auto" });
+  }, [hilo.length, ocupado, vista, empezada]);
+
+  // Quien escribía sigue con el cursor en el cuadro (el de la portada se cambia por el de abajo al empezar).
+  useEffect(() => {
+    if (empezada && seguirEscribiendo.current && window.matchMedia("(pointer: fine)").matches)
+      cuadro.current?.focus({ preventScroll: true });
+  }, [empezada]);
 
   /** Lo que falta para buscar (provincia y qué va a conducir), o buscar ya. */
   function seguir(k: RespuestasAsistente) {
     setCriterios(k);
-    setError("");
-    if (!(Number(k["provincia"]) > 0)) setVista("provincia");
-    else if (!k["puesto"]) setVista("puesto");
-    else void buscar(k);
+    if (!(Number(k["provincia"]) > 0)) {
+      decir("bot", <p>¿En qué provincia está el puesto?</p>);
+      setVista("provincia");
+    } else if (!k["puesto"]) {
+      decir("bot", <p>¿Qué va a conducir?</p>);
+      setVista("puesto");
+    } else void buscar(k);
   }
-  async function interpretar(e: FormEvent) {
-    e.preventDefault();
-    if (ocupado) return;
-    if (!texto.trim()) {
-      setError(
-        "Escribe qué conductor necesitas: por ejemplo, dónde, qué va a conducir y con qué carné.",
-      );
-      return;
-    }
-    setError("");
+  async function enviar(t: string) {
+    const nuevo = t.trim();
+    if (!nuevo || ocupado) return;
+    decir("tu", nuevo);
+    setTexto("");
+    seguirEscribiendo.current = document.activeElement === cuadro.current;
     setOcupado("leyendo");
     try {
-      const { respuestas } = await interpretarTexto(texto.trim());
-      // Con las preguntas cargadas se descarta lo que no encaja; la provincia se respeta aunque esté cerrada
-      // (así se llega a las alternativas y al aviso en vez de volver a preguntar).
-      const k = preguntas.data
-        ? construirBusqueda(preguntas.data.preguntas, respuestas)
+      // Se lee solo lo nuevo y se suma a lo que ya había: «y con CAP» no cambia la provincia elegida.
+      const { respuestas } = await interpretarTexto(nuevo);
+      // La provincia se respeta aunque esté cerrada: así se llega a las alternativas y al aviso.
+      const k = listaPreguntas
+        ? construirBusqueda(listaPreguntas, respuestas)
         : Object.fromEntries(Object.entries(respuestas).filter(([, v]) => v !== null));
       if (Number(respuestas["provincia"]) > 0) k["provincia"] = Number(respuestas["provincia"]);
-      seguir(k);
-    } catch (err) {
-      // Sin IA (cupo del día, caída): se pregunta lo mínimo y se busca igual.
-      setError(
-        err instanceof Error ? `${err.message} Te hacemos dos preguntas y lo buscamos igual.` : "",
-      );
-      seguir({});
-    } finally {
+      for (const [c, v] of Object.entries(k))
+        if (v === null || (Array.isArray(v) && !v.length) || v === 0) delete k[c];
       setOcupado("");
+      // Lo que ya se había elegido con botones y ahora no se menciona, se mantiene.
+      seguir({ ...criterios, ...k });
+    } catch (err) {
+      setOcupado("");
+      decir(
+        "bot",
+        <p>
+          {err instanceof Error ? err.message : "No he podido leerlo."} Te hago un par de preguntas
+          y lo buscamos igual.
+        </p>,
+      );
+      seguir(criterios);
     }
+  }
+  function elegir(t: string, k: RespuestasAsistente) {
+    decir("tu", t);
+    seguir(k);
   }
   async function buscar(k: RespuestasAsistente) {
     setCriterios(k);
-    setError("");
     setOcupado("buscando");
     try {
       const r = await buscarConductores(k);
       setResultado(r);
-      setPocosEn(undefined);
-      if (r.total > 0) setVista("resultados");
-      else {
-        setAlternativas(r.alternativas);
-        setVista(r.alternativas.length ? "afinar" : "aviso");
-      }
+      if (r.total > 0 && yaMostrados.current) {
+        decir(
+          "bot",
+          <p>
+            Con eso,{" "}
+            <strong>
+              {r.total} {r.total === 1 ? "conductor" : "conductores"}
+            </strong>{" "}
+            en {r.provincia}. Arriba, los que mejor encajan con lo que me has dicho.
+          </p>,
+        );
+        setVista("resultados");
+      } else if (r.total > 0) {
+        yaMostrados.current = true;
+        decir(
+          "bot",
+          <>
+            <p>
+              He encontrado{" "}
+              <strong>
+                {r.total} {r.total === 1 ? "conductor" : "conductores"}
+              </strong>{" "}
+              para tu puesto en {r.provincia}, del que más encaja al que menos.
+            </p>
+            <p>
+              Pulsa «Ver candidato» para ver su perfil y contactar. Si no tienes cuenta, la creas
+              gratis y tienes {MODELO_CONTACTOS.gratis} contactos gratis. ¿Quieres afinar? Escríbeme
+              abajo lo que falte: noches fuera, especialidad, sueldo…
+            </p>
+          </>,
+        );
+        setVista("resultados");
+      } else sinConductores(k, undefined, r.alternativas);
     } catch (err) {
-      if (err instanceof ErrorAsistente && err.pocos) {
-        setPocosEn(err.provincia ?? nombreProvincia(k["provincia"]));
-        setAlternativas(err.alternativas);
-        setVista(err.alternativas.length ? "afinar" : "aviso");
-      } else {
-        setError(err instanceof Error ? err.message : "No hemos podido buscar los conductores.");
-        setVista("inicio");
+      if (err instanceof ErrorAsistente && err.pocos)
+        sinConductores(k, err.provincia ?? nombreProvincia(k["provincia"]), err.alternativas);
+      else {
+        decir(
+          "bot",
+          <p>{err instanceof Error ? err.message : "No he podido buscar los conductores."}</p>,
+        );
+        setVista("error");
       }
     } finally {
       setOcupado("");
     }
+  }
+  function sinConductores(
+    k: RespuestasAsistente,
+    pocosEn: string | undefined,
+    alt: AlternativaAsistente[],
+  ) {
+    setAlternativas(alt);
+    const que = pocosEn
+      ? `Todavía hay pocos conductores en ${pocosEn}.`
+      : `Todavía no hay ningún ${resumen(k, listaPreguntas)} que encaje.`;
+    if (alt.length) {
+      decir("bot", <p>{que} Con uno de estos cambios sí los hay:</p>);
+      setVista("afinar");
+    } else pedirDatos(que);
+  }
+  function pedirDatos(antes = "") {
+    setCampos({});
+    setErrorAviso("");
+    decir(
+      "bot",
+      <p>
+        {antes} Déjame tus datos y te escribo en cuanto entre un conductor que encaje. Si lo
+        prefieres, te llamamos.
+      </p>,
+    );
+    setVista("aviso");
   }
   async function avisar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -179,266 +279,232 @@ export function BuscadorConductores({
       criterios,
     };
     setCampos({});
-    setError("");
+    setErrorAviso("");
     setOcupado("enviando");
     try {
       await pedirAviso(datos);
-      setAvisadoA(datos.email);
+      decir(
+        "bot",
+        <p>
+          Listo. Te he escrito a <strong>{datos.email}</strong> con tu búsqueda. Cuando entre un{" "}
+          {resumen(criterios, listaPreguntas)}, te lo cuento por correo y, si hace falta, te
+          llamamos. Puedes darte de baja desde el propio correo.
+        </p>,
+      );
       setVista("avisado");
     } catch (err) {
       if (err instanceof ErrorAsistente && err.campos) {
         const primero = Object.keys(err.campos)[0];
         setCampos(err.campos);
         setTimeout(() => document.getElementById(`aviso-${primero}`)?.focus(), 0);
-      }
-      setError(err instanceof Error ? err.message : "No hemos podido guardar tu aviso.");
+      } else setErrorAviso(err instanceof Error ? err.message : "No he podido guardar tu aviso.");
     } finally {
       setOcupado("");
     }
   }
-  function otraBusqueda() {
-    setError("");
-    setCampos({});
-    setResultado(undefined);
-    setVista("inicio");
-  }
 
-  const aviso = error && (
-    <p className="campo-error mt-6" role="alert">
-      {error}
+  // El cuadro de escribir, como el de un chat: Intro envía y Mayúsculas+Intro hace otra línea.
+  const compositorUI = (
+    <form
+      className="chat-compositor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void enviar(texto);
+      }}
+    >
+      <label htmlFor="necesidad" className="sr-only">
+        {empezada ? "Añade o cambia algo de tu búsqueda" : "Qué conductor necesitas"}
+      </label>
+      <textarea
+        ref={cuadro}
+        id="necesidad"
+        name="necesidad"
+        rows={1}
+        maxLength={MAX_TEXTO}
+        value={texto}
+        enterKeyHint="send"
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void enviar(texto);
+          }
+        }}
+        placeholder={
+          empezada
+            ? "Añade o cambia algo: con CAP, fuera entre semana…"
+            : "Ej.: Conductor de tráiler para frigorífico en Vigo, con CAP…"
+        }
+        aria-describedby="necesidad-nota"
+      />
+      <button
+        type="submit"
+        className="chat-enviar"
+        disabled={!texto.trim() || ocupado !== ""}
+        aria-label="Buscar conductores"
+      >
+        <ArrowUp className="h-5 w-5" aria-hidden="true" strokeWidth={2.5} />
+      </button>
+    </form>
+  );
+  const nota = (
+    <p id="necesidad-nota" className="chat-pie">
+      Lo lee una IA solo para entender tu búsqueda. No escribas datos personales.
     </p>
   );
-  const h1 = (t: ReactNode, extra = "") => (
-    <h1 ref={titulo} tabIndex={-1} className={`asistente-h1 ${extra}`}>
-      {t}
-    </h1>
-  );
 
-  if (ocupado === "leyendo" || ocupado === "buscando")
+  if (!empezada)
     return (
-      <section className="asistente-pregunta" aria-busy="true">
-        {h1(
-          <span role="status">
-            {ocupado === "leyendo" ? "Leyendo lo que buscas…" : "Buscando conductores…"}
-          </span>,
-        )}
-        <div className="redactando mt-10" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-      </section>
-    );
-
-  if (vista === "provincia") {
-    const abiertas = (provincias.data?.ok ? provincias.data.datos.provincias : []).filter(
-      (p) => p.abierta,
-    );
-    return (
-      <section className="asistente-pregunta">
-        {h1("¿Dónde está el puesto?")}
-        <p className="asistente-sub">Buscamos conductores que vivan o quieran trabajar allí.</p>
-        {aviso}
-        <fieldset className="grupo asistente-controles">
-          <legend className="sr-only">Provincia del puesto</legend>
-          {abiertas.length > 0 && (
-            <div className="opciones opciones-compactas">
-              {abiertas.map((p) => (
-                <label className="opcion" key={p.codigo}>
-                  <input
-                    type="radio"
-                    name="provincia"
-                    value={p.codigo}
-                    onChange={() => seguir({ ...criterios, provincia: p.codigo })}
-                  />
-                  <span className="opcion-t">{p.provincia}</span>
-                  <span className="opcion-d">{p.conductores} conductores</span>
-                </label>
-              ))}
-            </div>
-          )}
-          <div className="campo-bloque max-w-md">
-            <label htmlFor="otra-provincia" className="campo-etiqueta">
-              {abiertas.length ? "Otra provincia" : "Provincia"}
-            </label>
-            <select
-              id="otra-provincia"
-              className="campo"
-              defaultValue=""
-              onChange={(e) =>
-                e.target.value && seguir({ ...criterios, provincia: Number(e.target.value) })
-              }
-            >
-              <option value="" disabled>
-                Elige la provincia
-              </option>
-              {PROVINCIAS_INE.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-        </fieldset>
-        <div className="asistente-nav">
-          <button type="button" className="pill pill-secondary" onClick={otraBusqueda}>
-            Atrás
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  if (vista === "puesto")
-    return (
-      <section className="asistente-pregunta">
-        {h1("¿Qué va a conducir?")}
-        {aviso}
-        <fieldset className="grupo asistente-controles">
-          <legend className="sr-only">Qué va a conducir</legend>
-          <div className="opciones opciones-grandes">
-            {PUESTOS.map((p) => (
-              <label className="opcion" key={p.valor}>
-                <input
-                  type="radio"
-                  name="puesto"
-                  value={p.valor}
-                  onChange={() => seguir({ ...criterios, puesto: p.valor })}
-                />
-                <span className="opcion-t">{p.texto}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="asistente-nav">
-          <button
-            type="button"
-            className="pill pill-secondary"
-            onClick={() => setVista(criterios["provincia"] ? "inicio" : "provincia")}
-          >
-            Atrás
-          </button>
-        </div>
-      </section>
-    );
-
-  if (vista === "resultados" && resultado)
-    return (
-      <section aria-label="Conductores encontrados">
-        {h1(
-          `${resultado.total} ${resultado.total === 1 ? "conductor" : "conductores"} para tu puesto en ${resultado.provincia}`,
-          "max-w-4xl",
-        )}
-        <p className="asistente-sub">
-          Pulsa «Ver candidato» para ver su perfil y contactar. Si no tienes cuenta, la creas gratis
-          y tienes {MODELO_CONTACTOS.gratis} contactos gratis.
-        </p>
-        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-base">
-          <button type="button" className="min-h-11 underline underline-offset-4 hover:text-blanco" onClick={otraBusqueda}>
-            Cambiar la búsqueda
-          </button>
-          <Link
-            to="/conductores"
-            search={{ provincia: Number(criterios["provincia"]), pagina: undefined }}
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-blanco"
-          >
-            Ver todos los de {resultado.provincia}
-          </Link>
-        </div>
-        <div className="mt-10 grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {resultado.conductores.map((c) => (
-            <ConductorTarjeta
-              key={c.ref}
-              conductor={c}
-              contactar={resultado.contactar}
-              afinidad={c}
-              accion="Ver candidato"
-            />
-          ))}
-        </div>
-        <ComoContactar />
-      </section>
-    );
-
-  if (vista === "afinar")
-    return (
-      <section className="asistente-pregunta">
-        {h1(
-          pocosEn
-            ? `Todavía hay pocos conductores en ${pocosEn}`
-            : "Todavía no hay conductores que encajen",
-        )}
-        <p className="asistente-sub">
-          Buscabas {resumen(criterios, preguntas.data?.preguntas)}. Con uno de estos cambios sí los
-          hay:
-        </p>
-        <div className="asistente-controles">
-          <div className="opciones">
-            {alternativas.map((a, i) => (
-              <button
-                type="button"
-                key={i}
-                className="opcion text-left"
-                onClick={() => void buscar({ ...criterios, ...a.cambios })}
-              >
-                <span className="opcion-t">{a.pregunta}</span>
-                <span className="opcion-d">{a.texto}</span>
+      <section className="chat chat-inicio" aria-labelledby="chat-h1">
+        <div className="chat-columna">
+          <h1 id="chat-h1" className="chat-h1">
+            ¿Buscas conductores?
+          </h1>
+          <p className="chat-sub">
+            Descríbenos qué necesitas y lo buscamos por ti. Los {MODELO_CONTACTOS.gratis} primeros
+            contactos son gratis.
+          </p>
+          {compositorUI}
+          {nota}
+          <div className="chat-chips" role="group" aria-label="Ejemplos de búsqueda">
+            {SUGERENCIAS.map((s) => (
+              <button key={s} type="button" className="chat-chip" onClick={() => void enviar(s)}>
+                {s}
               </button>
             ))}
           </div>
-        </div>
-        <div className="asistente-nav">
-          <button type="button" className="pill pill-secondary" onClick={otraBusqueda}>
-            Cambiar la búsqueda
-          </button>
-          <button
-            type="button"
-            className="pill pill-primary whitespace-normal"
-            onClick={() => {
-              setError("");
-              setVista("aviso");
-            }}
-          >
-            No me vale: avisadme cuando haya
-          </button>
+          <p className="chat-otras">
+            ¿Prefieres que te escriban ellos? <Link to="/publicar">Publica una oferta gratis</Link>{" "}
+            o{" "}
+            <Link to="/conductores" search={{ provincia: undefined, pagina: undefined }}>
+              mira todos los conductores
+            </Link>
+            .
+          </p>
         </div>
       </section>
     );
 
-  if (vista === "aviso") {
-    const err = (k: string) =>
-      campos[k] && (
-        <p id={`aviso-${k}-error`} className="campo-error">
-          {campos[k]}
-        </p>
-      );
-    const desc = (k: string) => (campos[k] ? `aviso-${k}-error` : undefined);
-    return (
-      <section className="asistente-pregunta">
-        {h1("Te avisamos en cuanto haya")}
-        <p className="asistente-sub">
-          Ahora no hay{" "}
-          {resumen(criterios, preguntas.data?.preguntas).replace(/^conductor/, "conductores")} que
-          encajen. Déjanos tus datos: te escribimos en cuanto entre uno y, si lo prefieres, te
-          llamamos.
-        </p>
-        <form className="asistente-controles" onSubmit={avisar} noValidate>
-          <div className="campo-bloque">
-            <label htmlFor="aviso-empresa" className="campo-etiqueta">
-              Nombre de la empresa
-            </label>
-            <input
-              id="aviso-empresa"
-              name="empresa"
-              className="campo"
-              autoComplete="organization"
-              maxLength={120}
-              required
-              aria-invalid={!!campos["empresa"]}
-              aria-describedby={desc("empresa")}
-            />
-            {err("empresa")}
+  // Lo que se puede hacer en este momento de la conversación, bajo el último mensaje del asistente.
+  const abiertas = (provincias.data?.ok ? provincias.data.datos.provincias : []).filter(
+    (p) => p.abierta,
+  );
+  const err = (k: string) =>
+    campos[k] && (
+      <p id={`aviso-${k}-error`} className="campo-error">
+        {campos[k]}
+      </p>
+    );
+  const desc = (k: string) => (campos[k] ? `aviso-${k}-error` : undefined);
+  let accion: ReactNode = null;
+  if (!ocupado && vista === "provincia")
+    accion = (
+      <>
+        {abiertas.length > 0 && (
+          <div className="chat-chips">
+            {abiertas.map((p) => (
+              <button
+                key={p.codigo}
+                type="button"
+                className="chat-chip"
+                onClick={() => elegir(p.provincia, { ...criterios, provincia: p.codigo })}
+              >
+                {p.provincia} <small>{p.conductores} conductores</small>
+              </button>
+            ))}
           </div>
+        )}
+        <div className="mt-4 max-w-sm">
+          <label htmlFor="otra-provincia" className="sr-only">
+            {abiertas.length ? "Otra provincia" : "Provincia"}
+          </label>
+          <select
+            id="otra-provincia"
+            className="campo"
+            defaultValue=""
+            onChange={(e) =>
+              e.target.value &&
+              elegir(nombreProvincia(e.target.value) ?? "", {
+                ...criterios,
+                provincia: Number(e.target.value),
+              })
+            }
+          >
+            <option value="" disabled>
+              {abiertas.length ? "Otra provincia…" : "Elige la provincia…"}
+            </option>
+            {PROVINCIAS_INE.map(([c, n]) => (
+              <option key={c} value={c}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      </>
+    );
+  if (!ocupado && vista === "puesto")
+    accion = (
+      <div className="chat-chips">
+        {PUESTOS.map((p) => (
+          <button
+            key={p.valor}
+            type="button"
+            className="chat-chip"
+            onClick={() => elegir(p.texto, { ...criterios, puesto: p.valor })}
+          >
+            {p.texto}
+          </button>
+        ))}
+      </div>
+    );
+  if (!ocupado && vista === "afinar")
+    accion = (
+      <div className="chat-chips">
+        {alternativas.map((a, i) => (
+          <button
+            key={i}
+            type="button"
+            className="chat-chip"
+            onClick={() => {
+              decir("tu", a.pregunta.replace(/^¿Te vale /, "Me vale ").replace(/\?$/, ""));
+              void buscar({ ...criterios, ...a.cambios });
+            }}
+          >
+            {a.pregunta} <small>{a.texto}</small>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="chat-chip chat-chip-fuerte"
+          onClick={() => {
+            decir("tu", "No me vale. Avisadme cuando haya");
+            pedirDatos();
+          }}
+        >
+          No me vale: avisadme cuando haya
+        </button>
+      </div>
+    );
+  if (vista === "aviso")
+    accion = (
+      <form className="chat-tarjeta" onSubmit={avisar} noValidate aria-label="Datos para avisarte">
+        <div className="campo-bloque">
+          <label htmlFor="aviso-empresa" className="campo-etiqueta">
+            Nombre de la empresa
+          </label>
+          <input
+            id="aviso-empresa"
+            name="empresa"
+            className="campo"
+            autoComplete="organization"
+            maxLength={120}
+            required
+            aria-invalid={!!campos["empresa"]}
+            aria-describedby={desc("empresa")}
+          />
+          {err("empresa")}
+        </div>
+        <div className="grid gap-[18px] sm:grid-cols-2">
           <div className="campo-bloque">
             <label htmlFor="aviso-email" className="campo-etiqueta">
               Correo electrónico
@@ -477,131 +543,129 @@ export function BuscadorConductores({
             />
             {err("telefono")}
           </div>
-          <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-            <label>
-              No rellenar
-              <input name="web" tabIndex={-1} autoComplete="off" />
-            </label>
-          </div>
-          <div className="grid gap-2">
-            <label className="flex items-start gap-3 text-base">
-              <input
-                id="aviso-acepta"
-                type="checkbox"
-                name="acepta"
-                required
-                className="mt-1 h-5 w-5 shrink-0"
-                aria-invalid={!!campos["acepta"]}
-                aria-describedby={desc("acepta")}
-              />
-              <span>
-                He leído la{" "}
-                <a
-                  href={LINKS.privacidad}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-4"
-                >
-                  política de privacidad
-                </a>
-                . Usaremos estos datos solo para avisarte de esta búsqueda durante 90 días.
-              </span>
-            </label>
-            {err("acepta")}
-          </div>
-          {!Object.keys(campos).length && aviso}
-          <div className="asistente-nav !mt-0">
-            <button
-              type="button"
-              className="pill pill-secondary"
-              onClick={() => setVista(alternativas.length ? "afinar" : "inicio")}
-            >
-              Atrás
-            </button>
-            <button type="submit" className="pill pill-primary" disabled={ocupado === "enviando"}>
-              {ocupado === "enviando" ? "Guardando…" : "Avisadme"}
-            </button>
-          </div>
-        </form>
-      </section>
-    );
-  }
-
-  if (vista === "avisado")
-    return (
-      <section className="asistente-pregunta">
-        {h1("Listo, te avisaremos")}
-        <p className="asistente-sub" role="status">
-          Te hemos escrito a {avisadoA} con tu búsqueda. Cuando entre un{" "}
-          {resumen(criterios, preguntas.data?.preguntas)}, te lo contamos por correo; si hace falta,
-          te llamamos. Puedes darte de baja desde el propio correo.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <button type="button" className="pill pill-primary" onClick={otraBusqueda}>
-            Hacer otra búsqueda
-          </button>
-          <Link to="/publicar" className="pill pill-secondary">
-            Publicar una oferta
-          </Link>
         </div>
-      </section>
-    );
-
-  return (
-    <section className="asistente-pregunta portada-buscador">
-      {h1("¿Buscas conductores?")}
-      <p className="asistente-sub">
-        Descríbenos qué necesitas y lo buscamos por ti. Los {MODELO_CONTACTOS.gratis} primeros
-        contactos son gratis.
-      </p>
-      <form className="asistente-controles" onSubmit={interpretar}>
-        <div className="campo-bloque">
-          <label htmlFor="necesidad" className="campo-etiqueta">
-            Qué conductor necesitas
+        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+          <label>
+            No rellenar
+            <input name="web" tabIndex={-1} autoComplete="off" />
           </label>
-          <textarea
-            id="necesidad"
-            name="necesidad"
-            className="campo campo-area"
-            maxLength={MAX_TEXTO}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Ej.: Conductor de tráiler para frigorífico en Vigo, fuera entre semana, con CAP…"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
-                e.currentTarget.form?.requestSubmit();
-            }}
-            aria-describedby="necesidad-nota"
-          />
-          <p id="necesidad-nota" className="asistente-nota !mt-1">
-            Lo lee una IA solo para entender tu búsqueda. No escribas datos personales.
-          </p>
         </div>
-        {aviso}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <button type="submit" className="pill pill-primary">
-            Buscar conductores
+        <div className="grid gap-2">
+          <label htmlFor="aviso-acepta" className="flex items-start gap-3 text-base text-blanco">
+            <input
+              id="aviso-acepta"
+              type="checkbox"
+              name="acepta"
+              required
+              className="mt-1 h-5 w-5 shrink-0"
+              aria-invalid={!!campos["acepta"]}
+              aria-describedby={desc("acepta")}
+            />
+            <span>
+              He leído la{" "}
+              <a
+                href={LINKS.privacidad}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4"
+              >
+                política de privacidad
+              </a>
+              . Usaremos estos datos solo para avisarte de esta búsqueda durante 90 días.
+            </span>
+          </label>
+          {err("acepta")}
+        </div>
+        {errorAviso && (
+          <p className="campo-error" role="alert">
+            {errorAviso}
+          </p>
+        )}
+        <div>
+          <button type="submit" className="pill pill-primary" disabled={ocupado === "enviando"}>
+            {ocupado === "enviando" ? "Guardando…" : "Avisadme"}
           </button>
-          <Link to="/conductores/asistente" className="text-base underline underline-offset-4">
-            Prefiero contestar preguntas
-          </Link>
         </div>
       </form>
-      <p className="mt-10 text-base text-secundario">
-        ¿Prefieres que te escriban ellos?{" "}
-        <Link to="/publicar" className="text-blanco underline underline-offset-4">
-          Publica una oferta gratis
-        </Link>{" "}
-        o{" "}
+    );
+  if (!ocupado && (vista === "avisado" || vista === "error"))
+    accion = (
+      <div className="chat-chips">
+        <Link to="/publicar" className="chat-chip">
+          Publicar una oferta
+        </Link>
         <Link
           to="/conductores"
           search={{ provincia: undefined, pagina: undefined }}
-          className="text-blanco underline underline-offset-4"
+          className="chat-chip"
         >
-          mira todos los conductores
+          Ver todos los conductores
         </Link>
-        .
-      </p>
+      </div>
+    );
+
+  return (
+    <section className="chat" aria-labelledby="chat-h1">
+      <h1 id="chat-h1" className="sr-only">
+        Buscador de conductores
+      </h1>
+      <div className="chat-columna chat-hilo" aria-live="polite">
+        {hilo.map((m, i) =>
+          m.de === "tu" ? (
+            <div key={m.id} className="chat-tu chat-entra">
+              <span className="sr-only">Tú: </span>
+              {m.texto}
+            </div>
+          ) : (
+            <div key={m.id} className="chat-bot chat-entra">
+              <Marca />
+              <div className="min-w-0">
+                <span className="sr-only">Breiko Jobs: </span>
+                {m.texto}
+                {i === hilo.length - 1 && accion}
+              </div>
+            </div>
+          ),
+        )}
+        {ocupado && ocupado !== "enviando" && (
+          <div className="chat-bot chat-entra" role="status">
+            <Marca />
+            <div>
+              <span className="sr-only">
+                {ocupado === "leyendo" ? "Leyendo lo que buscas…" : "Buscando conductores…"}
+              </span>
+              <span className="chat-escribe" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+      <div ref={finRef} className="scroll-mb-40" />
+      {vista === "resultados" && resultado && !ocupado && (
+        <div className="chat-resultados chat-entra" aria-label="Conductores encontrados">
+          <div className="grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {resultado.conductores.map((c) => (
+              <ConductorTarjeta
+                key={c.ref}
+                conductor={c}
+                contactar={resultado.contactar}
+                afinidad={c}
+                accion="Ver candidato"
+              />
+            ))}
+          </div>
+          <ComoContactar />
+        </div>
+      )}
+      <div className="chat-dock">
+        <div className="chat-columna">
+          {compositorUI}
+          {nota}
+        </div>
+      </div>
     </section>
   );
 }
