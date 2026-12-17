@@ -333,14 +333,14 @@ export function BuscadorConductores({
           Pulsa «Ver candidato» para ver su perfil y contactar. Si no tienes cuenta, la creas gratis
           y tienes {MODELO_CONTACTOS.gratis} contactos gratis.
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <button type="button" className="pill pill-secondary" onClick={otraBusqueda}>
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-base">
+          <button type="button" className="min-h-11 underline underline-offset-4 hover:text-blanco" onClick={otraBusqueda}>
             Cambiar la búsqueda
           </button>
           <Link
             to="/conductores"
             search={{ provincia: Number(criterios["provincia"]), pagina: undefined }}
-            className="pill pill-secondary"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-blanco"
           >
             Ver todos los de {resultado.provincia}
           </Link>
