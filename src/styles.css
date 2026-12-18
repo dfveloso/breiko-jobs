@@ -157,6 +157,11 @@ select.campo option{background:var(--panel);color:var(--blanco)}
 .repaso dd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0;font-size:17px;color:var(--blanco);line-height:1.45;min-width:0;overflow-wrap:anywhere}
 .repaso dd .enlace{flex:none;min-height:0}
 .repaso-vacio{color:var(--nota)}
+/* «Así queda tu oferta»: descripción leída y título en dos líneas (18/12/2026) */
+.campo-titulo{min-height:0;resize:none;field-sizing:content;line-height:1.35;overflow-wrap:anywhere}
+.desc-leida{padding:24px;border-radius:14px;background:var(--panel)}
+.desc-leida-et{margin-bottom:16px;font-size:15px;font-weight:600;color:var(--nota)}
+h2.campo-etiqueta{font-family:inherit;letter-spacing:normal}
 .repaso-supuesto{display:block;margin-top:2px;font-size:15px;font-style:italic;color:var(--nota)}
 @media (max-width:640px){.repaso-fila{grid-template-columns:minmax(0,1fr);padding:14px 16px}}
 .asistente-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:56px}

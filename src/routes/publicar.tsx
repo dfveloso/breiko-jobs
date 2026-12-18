@@ -151,6 +151,7 @@ function Publicar() {
   const [dichas, setDichas] = useState<string[]>([]);
   const [desvio, setDesvio] = useState<Paso | "">("");
   const [copia, setCopia] = useState<Oferta | null>(null);
+  const [editarDesc, setEditarDesc] = useState(false);
   const [aviso, setAviso] = useState("");
   const [enviada, setEnviada] = useState<{ correo: string; registrada: boolean } | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -214,6 +215,7 @@ function Publicar() {
     const r = await redactar(oferta);
     setOcupado("");
     if (r.ok) {
+      setEditarDesc(false);
       setRedaccion({
         titulo: r.titulo,
         resumen: r.resumen,
@@ -885,15 +887,23 @@ function Publicar() {
               ) : (
                 <>
                   <Campo id="titulo" etiqueta="Título" error={errores.titulo}>
-                    <input
+                    {/* Dos líneas: en el móvil un título largo se ve entero (18/12/2026). Sin saltos de línea. */}
+                    <textarea
                       id="titulo"
-                      className="campo"
+                      className="campo campo-titulo"
+                      rows={redaccion.titulo.length > 60 ? 3 : 2}
                       value={redaccion.titulo}
                       maxLength={120}
                       aria-invalid={!!errores.titulo}
                       aria-describedby={errores.titulo ? "e-titulo" : undefined}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.preventDefault();
+                      }}
                       onChange={(e) => {
-                        setRedaccion({ ...redaccion, titulo: e.target.value });
+                        setRedaccion({
+                          ...redaccion,
+                          titulo: e.target.value.replace(/\s*\n\s*/g, " "),
+                        });
                         setErrores({});
                       }}
                     />
@@ -907,25 +917,45 @@ function Publicar() {
                       onChange={(e) => setRedaccion({ ...redaccion, resumen: e.target.value })}
                     />
                   </Campo>
-                  <Campo id="descripcion" etiqueta="Descripción" error={errores.descripcion}>
-                    <textarea
-                      id="descripcion"
-                      className="campo campo-area"
-                      rows={12}
-                      maxLength={4000}
-                      value={redaccion.descripcion}
-                      aria-invalid={!!errores.descripcion}
-                      aria-describedby={errores.descripcion ? "e-descripcion" : undefined}
-                      onChange={(e) => {
-                        setRedaccion({ ...redaccion, descripcion: e.target.value });
-                        setErrores({});
-                      }}
-                    />
-                  </Campo>
-                  <details className="texto-previa">
-                    <summary>Ver cómo se lee</summary>
-                    <TextoOferta texto={redaccion.descripcion} />
-                  </details>
+                  {/* La descripción se enseña como la leerá el conductor; el texto con sus marcas, solo al editar (18/12/2026). */}
+                  {editarDesc || errores.descripcion ? (
+                    <>
+                      <Campo id="descripcion" etiqueta="Descripción" error={errores.descripcion}>
+                        <textarea
+                          id="descripcion"
+                          className="campo campo-area"
+                          rows={12}
+                          maxLength={4000}
+                          value={redaccion.descripcion}
+                          autoFocus
+                          aria-invalid={!!errores.descripcion}
+                          aria-describedby={`ayuda-desc${errores.descripcion ? " e-descripcion" : ""}`}
+                          onChange={(e) => {
+                            setRedaccion({ ...redaccion, descripcion: e.target.value });
+                            setErrores({});
+                          }}
+                        />
+                        <p id="ayuda-desc" className="campo-ayuda">
+                          Lo que va entre dos asteriscos (**así**) sale en negrita, y cada línea que
+                          empieza por «- », como punto de una lista.
+                        </p>
+                      </Campo>
+                      <div className="desc-leida" aria-label="Así la leerá el conductor">
+                        <p className="desc-leida-et">Así la leerá el conductor</p>
+                        <TextoOferta texto={redaccion.descripcion} />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="campo-bloque">
+                      <h2 className="campo-etiqueta">Descripción</h2>
+                      <div className="desc-leida">
+                        <TextoOferta texto={redaccion.descripcion} />
+                      </div>
+                      <button type="button" className="enlace" onClick={() => setEditarDesc(true)}>
+                        Editar la descripción
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="enlace mt-4"
