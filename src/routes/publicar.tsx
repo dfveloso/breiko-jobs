@@ -508,12 +508,15 @@ function Publicar() {
               sub="Revísalo antes de redactar la oferta. Si algo no está bien, cámbialo."
             >
               <dl className="repaso">
-                {repasoOferta(oferta).map((f) => (
-                  <div key={f.paso} className="repaso-fila">
+                {repasoOferta(oferta, dichas, ruta).map((f) => (
+                  <div key={f.t} className="repaso-fila">
                     <dt>{f.t}</dt>
                     <dd>
-                      <span className={f.v ? undefined : "repaso-vacio"}>
-                        {f.v || "Sin indicar"}
+                      <span>
+                        <span className={f.v ? undefined : "repaso-vacio"}>
+                          {f.v || (f.s ? "" : "Sin indicar")}
+                        </span>
+                        {f.s ? <span className="repaso-supuesto">{f.s}</span> : null}
                       </span>
                       <button
                         type="button"

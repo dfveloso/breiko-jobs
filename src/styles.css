@@ -157,6 +157,7 @@ select.campo option{background:var(--panel);color:var(--blanco)}
 .repaso dd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0;font-size:17px;color:var(--blanco);line-height:1.45;min-width:0;overflow-wrap:anywhere}
 .repaso dd .enlace{flex:none;min-height:0}
 .repaso-vacio{color:var(--nota)}
+.repaso-supuesto{display:block;margin-top:2px;font-size:15px;font-style:italic;color:var(--nota)}
 @media (max-width:640px){.repaso-fila{grid-template-columns:minmax(0,1fr);padding:14px 16px}}
 .asistente-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:56px}
 .asistente-nav .pill{min-width:140px;transition:background-color .15s,transform .15s}

@@ -402,7 +402,8 @@ export function pendientesOferta(o: Oferta, dichas: string[]): PasoOferta[] {
     horario: !o.jornada || !o.contrato,
     salario: !o.sin_salario && !(Number(o.salario_min) > 0 || Number(o.salario_max) > 0),
     ventajas: !dichas.includes("ventajas"),
-    empresa: !o.empresa_nombre.trim(),
+    // La experiencia pesa en el encaje: si no la dijo, se pregunta (su tarjeta es la de la empresa).
+    empresa: !o.empresa_nombre.trim() || !dichas.includes("experiencia_min"),
   };
   return PASOS_OFERTA.filter((p) => falta[p]);
 }
@@ -435,8 +436,15 @@ export function aplicarLectura(
   return { oferta: o, dichas: [...new Set([...dichasAntes, ...d])] };
 }
 
-/** El repaso: lo entendido por tarjetas, para cambiar cada una. */
-export function repasoOferta(o: Oferta): { paso: PasoOferta; t: string; v: string }[] {
+/**
+ * El repaso: lo entendido por tarjetas, para cambiar cada una. Lo que no dijo ni vio en su tarjeta (incorporación,
+ * plazas) va aparte en «s», como supuesto, para que lo confirme.
+ */
+export function repasoOferta(
+  o: Oferta,
+  dichas: string[] = [],
+  ruta: string[] = [],
+): { paso: PasoOferta; t: string; v: string; s?: string }[] {
   const varios = (lista: Opcion[], vs: string[]) =>
     vs
       .map((v) => nombre(lista, v))
@@ -444,6 +452,10 @@ export function repasoOferta(o: Oferta): { paso: PasoOferta; t: string; v: strin
       .join(", ");
   const junto = (...xs: string[]) => xs.filter(Boolean).join(" · ");
   const exp = Number(o.experiencia_min) || 0;
+  const visto = (campo: string) => dichas.includes(campo) || ruta.includes("ventajas");
+  const inc = `Incorporación ${nombre(INCORPORACION, o.incorporacion).toLowerCase()}`;
+  const pl = `${o.plazas} ${o.plazas === 1 ? "plaza" : "plazas"}`;
+  const supuesto = [visto("incorporacion") ? "" : inc, visto("plazas") ? "" : pl].filter(Boolean);
   return [
     { paso: "sector", t: "Transporte", v: nombre(SECTORES, o.sector) },
     { paso: "vehiculo", t: "Vehículos", v: nombresVehiculos(o.vehiculo).join(", ") },
@@ -473,25 +485,27 @@ export function repasoOferta(o: Oferta): { paso: PasoOferta; t: string; v: strin
     {
       paso: "salario",
       t: "Salario",
-      v: o.sin_salario ? "Sin salario en la oferta" : salarioTexto(o),
+      v: o.sin_salario
+        ? "Sin salario en la oferta"
+        : salarioTexto(o).replace(/ ((?:al|la) \S+)$/, " brutos $1"),
     },
     {
       paso: "ventajas",
       t: "Además del sueldo",
       v: junto(
         varios(VENTAJAS, o.ventajas),
-        `Incorporación ${nombre(INCORPORACION, o.incorporacion).toLowerCase()}`,
-        `${o.plazas} ${o.plazas === 1 ? "plaza" : "plazas"}`,
+        visto("incorporacion") ? inc : "",
+        visto("plazas") ? pl : "",
       ),
+      ...(supuesto.length
+        ? { s: `Lo hemos supuesto, confírmalo: ${supuesto.join(" · ").toLowerCase()}` }
+        : {}),
     },
     {
       paso: "empresa",
-      t: "Empresa",
-      v: junto(
-        o.empresa_nombre,
-        exp ? `${exp} ${exp === 1 ? "año" : "años"} de experiencia` : "Sin experiencia mínima",
-        o.notas,
-      ),
+      t: "Experiencia",
+      v: exp ? `${exp} ${exp === 1 ? "año" : "años"} como mínimo` : "Sin experiencia mínima",
     },
+    { paso: "empresa", t: "Empresa", v: junto(o.empresa_nombre, o.notas) },
   ];
 }

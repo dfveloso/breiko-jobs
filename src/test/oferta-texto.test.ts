@@ -19,6 +19,12 @@ describe("oferta contada con sus palabras", () => {
     expect(oferta.extras).toEqual(["cap", "tacografo"]);
     expect(oferta.salario_min).toBe("2200");
     expect(pendientesOferta(oferta, dichas)).toEqual(["horario", "ventajas", "empresa"]);
+    expect(
+      pendientesOferta(
+        { ...oferta, jornada: "completa", contrato: "indefinido", empresa_nombre: "X" },
+        [...dichas, "experiencia_min"],
+      ),
+    ).toEqual(["ventajas"]);
   });
 
   it("respeta lo que dijo y lo que ya había contestado", () => {
@@ -38,7 +44,7 @@ describe("oferta contada con sus palabras", () => {
     expect(oferta.permisos).toEqual(["DE"]);
     expect(oferta.extras).toEqual(["cap"]);
     expect(oferta.empresa_nombre).toBe("Transportes Ejemplo");
-    expect(pendientesOferta(oferta, dichas)).toEqual(["lugar", "salario"]);
+    expect(pendientesOferta(oferta, dichas)).toEqual(["lugar", "salario", "empresa"]);
   });
 
   it("un vehículo de otro sector se vuelve a preguntar", () => {
@@ -67,8 +73,15 @@ describe("oferta contada con sus palabras", () => {
       "salario",
       "ventajas",
       "empresa",
+      "empresa",
     ]);
-    expect(r.find((f) => f.paso === "salario")?.v).toMatch(/1\.800.*2\.000.*al mes/);
+    expect(r.find((f) => f.paso === "salario")?.v).toMatch(/1\.800.*2\.000.*brutos al mes/);
     expect(r.find((f) => f.paso === "lugar")?.v).toBe("");
+    expect(r.find((f) => f.paso === "ventajas")?.s).toBe(
+      "Lo hemos supuesto, confírmalo: incorporación flexible · 1 plaza",
+    );
+    expect(
+      repasoOferta(oferta, [], ["describir", "ventajas"]).find((f) => f.paso === "ventajas")?.s,
+    ).toBeUndefined();
   });
 });
