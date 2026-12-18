@@ -366,3 +366,132 @@ export function datosPublicos(o: OfertaPublica): string[] {
     sin_salario: !o.salario_min && !o.salario_max,
   });
 }
+
+// ─── Contarla con sus palabras (18/12/2026) ────────────────────────────────
+// La empresa describe el puesto, el WS lo pasa a los campos de la oferta (solo lo que dice) y el asistente
+// enseña solo las tarjetas de lo que falte, más un repaso de lo entendido antes de redactar.
+
+export const PASOS_OFERTA = [
+  "sector",
+  "vehiculo",
+  "requisitos",
+  "lugar",
+  "horario",
+  "salario",
+  "ventajas",
+  "empresa",
+] as const;
+export type PasoOferta = (typeof PASOS_OFERTA)[number];
+
+/** Lo que entiende el WS: solo las claves que dijo, ya filtradas contra los catálogos. */
+export type Lectura = Partial<{
+  [K in keyof Oferta]: Oferta[K] extends string ? string | number : Oferta[K];
+}>;
+
+export const interpretarOferta = (texto: string) =>
+  llamar<{ oferta: Lectura }>({ accion: "interpretar", texto });
+
+/** Las tarjetas que hacen falta con lo que ya se sabe, en el orden de siempre. Ventajas solo si no las dijo. */
+export function pendientesOferta(o: Oferta, dichas: string[]): PasoOferta[] {
+  const validas = (VEHICULOS[o.sector] ?? []).map((x) => x.v);
+  const falta: Record<PasoOferta, boolean> = {
+    sector: !o.sector,
+    vehiculo: !o.vehiculo.length || o.vehiculo.some((v) => !validas.includes(v)),
+    requisitos: !o.permisos.length,
+    lugar: !o.localidad.trim() || !o.provincia || !o.ambito,
+    horario: !o.jornada || !o.contrato,
+    salario: !o.sin_salario && !(Number(o.salario_min) > 0 || Number(o.salario_max) > 0),
+    ventajas: !dichas.includes("ventajas"),
+    empresa: !o.empresa_nombre.trim(),
+  };
+  return PASOS_OFERTA.filter((p) => falta[p]);
+}
+
+/** Mezcla lo leído con lo que ya había (lo que el texto no dice no se toca). */
+export function aplicarLectura(
+  actual: Oferta,
+  leida: Lectura,
+  dichasAntes: string[],
+): { oferta: Oferta; dichas: string[] } {
+  const o: Oferta = { ...actual };
+  const d = Object.keys(leida).filter((k) => k in o) as (keyof Oferta)[];
+  for (const k of d) {
+    const v = leida[k];
+    if (v === undefined) continue;
+    (o as Record<string, unknown>)[k] = k === "salario_min" || k === "salario_max" ? String(v) : v;
+  }
+  if (d.includes("salario_min")) {
+    o.sin_salario = false;
+    if (!d.includes("salario_max")) o.salario_max = "";
+  }
+  if (o.vehiculo.length) {
+    const r = requisitosDe(o.vehiculo);
+    if (!d.includes("permisos")) o.permisos = r.permisos;
+    if (!d.includes("extras")) o.extras = [...new Set([...o.extras, ...r.extras])];
+    // Un vehículo que no es de su sector no sale en la tarjeta: fuera, y se pregunta.
+    const validas = (VEHICULOS[o.sector] ?? []).map((x) => x.v);
+    if (o.sector) o.vehiculo = o.vehiculo.filter((v) => validas.includes(v));
+  }
+  return { oferta: o, dichas: [...new Set([...dichasAntes, ...d])] };
+}
+
+/** El repaso: lo entendido por tarjetas, para cambiar cada una. */
+export function repasoOferta(o: Oferta): { paso: PasoOferta; t: string; v: string }[] {
+  const varios = (lista: Opcion[], vs: string[]) =>
+    vs
+      .map((v) => nombre(lista, v))
+      .filter(Boolean)
+      .join(", ");
+  const junto = (...xs: string[]) => xs.filter(Boolean).join(" · ");
+  const exp = Number(o.experiencia_min) || 0;
+  return [
+    { paso: "sector", t: "Transporte", v: nombre(SECTORES, o.sector) },
+    { paso: "vehiculo", t: "Vehículos", v: nombresVehiculos(o.vehiculo).join(", ") },
+    {
+      paso: "requisitos",
+      t: "Carné y papeles",
+      v: junto(varios(PERMISOS, o.permisos), varios(EXTRAS, o.extras)),
+    },
+    {
+      paso: "lugar",
+      t: "Zona",
+      v: junto(
+        [o.localidad, o.provincia].filter(Boolean).join(", "),
+        nombre(AMBITOS, o.ambito),
+        nombre(NOCHES, o.noches_fuera),
+      ),
+    },
+    {
+      paso: "horario",
+      t: "Horario y contrato",
+      v: junto(
+        nombre(JORNADAS, o.jornada),
+        varios(HORARIOS, o.horario),
+        nombre(CONTRATOS, o.contrato),
+      ),
+    },
+    {
+      paso: "salario",
+      t: "Salario",
+      v: o.sin_salario ? "Sin salario en la oferta" : salarioTexto(o),
+    },
+    {
+      paso: "ventajas",
+      t: "Además del sueldo",
+      v: junto(
+        varios(VENTAJAS, o.ventajas),
+        `Incorporación ${nombre(INCORPORACION, o.incorporacion).toLowerCase()}`,
+        `${o.plazas} ${o.plazas === 1 ? "plaza" : "plazas"}`,
+      ),
+    },
+    {
+      paso: "empresa",
+      t: "Empresa",
+      v: junto(
+        o.empresa_nombre,
+        exp ? `${exp} ${exp === 1 ? "año" : "años"} de experiencia` : "Sin experiencia mínima",
+        o.notas,
+      ),
+    },
+  ];
+}

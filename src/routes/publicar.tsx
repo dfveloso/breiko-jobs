@@ -20,18 +20,24 @@ import {
   VEHICULOS,
   VENTAJAS,
   WS,
+  PASOS_OFERTA,
+  aplicarLectura,
   datosTarjeta,
+  interpretarOferta,
+  pendientesOferta,
   publicar,
+  repasoOferta,
   redactar,
   requisitosDe,
   tituloProvisional,
   type Oferta,
+  type PasoOferta,
   type Redaccion,
 } from "@/lib/empleo";
 
 const TITLE = "Publica una oferta de conductor · Breiko Jobs";
 const DESC =
-  "Publica gratis tu oferta de empleo para conductores profesionales. Responde unas preguntas, la redactamos por ti y llega a los conductores que encajan.";
+  "Publica gratis tu oferta de empleo para conductores profesionales. Cuéntanos qué conductor buscas, la redactamos por ti y llega a los conductores que encajan.";
 
 export const Route = createFileRoute("/publicar")({
   head: () => ({
@@ -49,19 +55,11 @@ export const Route = createFileRoute("/publicar")({
   component: Publicar,
 });
 
-const PASOS = [
-  "sector",
-  "vehiculo",
-  "requisitos",
-  "lugar",
-  "horario",
-  "salario",
-  "ventajas",
-  "empresa",
-  "texto",
-  "contacto",
-] as const;
-type Paso = (typeof PASOS)[number];
+// Los pasos que se recorren (18/12/2026): primero el texto; tras leerlo, solo las tarjetas de lo que falte y el
+// repaso de lo entendido. Con «Prefiero responder las preguntas» (o si la IA falla), todas como antes.
+type Paso = "describir" | PasoOferta | "repaso" | "texto" | "contacto";
+const RUTA_COMPLETA: Paso[] = ["describir", ...PASOS_OFERTA, "texto", "contacto"];
+const PASOS_VALIDOS: string[] = [...RUTA_COMPLETA, "repaso"];
 const BORRADOR = "bb-jobs-borrador";
 const REGISTRO_FLEET = `${WS}/portal/index.html#registro?origen=jobs`;
 const CORREO_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -81,7 +79,8 @@ type Errores = Partial<
     | "titulo"
     | "descripcion"
     | "correo"
-    | "acepta",
+    | "acepta"
+    | "texto_libre",
     string
   >
 >;
@@ -93,8 +92,12 @@ type Contacto = {
   web: string;
 };
 
-function errorDe(paso: Paso, o: Oferta, r: Redaccion | null, c: Contacto): Errores {
+function errorDe(paso: Paso, o: Oferta, r: Redaccion | null, c: Contacto, texto: string): Errores {
   const e: Errores = {};
+  if (paso === "describir" && !texto.trim())
+    e.texto_libre = "Cuéntanos qué conductor buscas o responde las preguntas una a una.";
+  else if (paso === "describir" && texto.trim().length < 12)
+    e.texto_libre = "Cuéntanos un poco más: el vehículo, la zona, el horario o el sueldo.";
   if (paso === "sector" && !o.sector) e.sector = "Elige el tipo de transporte.";
   if (paso === "vehiculo" && !o.vehiculo.length) e.vehiculo = "Elige al menos un vehículo.";
   if (paso === "requisitos" && !o.permisos.length)
@@ -141,13 +144,19 @@ function Publicar() {
     web: "",
   });
   const [errores, setErrores] = useState<Errores>({});
-  const [ocupado, setOcupado] = useState<"" | "redactando" | "publicando">("");
+  const [ocupado, setOcupado] = useState<"" | "leyendo" | "redactando" | "publicando">("");
+  const [ruta, setRuta] = useState<Paso[]>(RUTA_COMPLETA);
+  const [texto, setTexto] = useState("");
+  const [leido, setLeido] = useState("");
+  const [dichas, setDichas] = useState<string[]>([]);
+  const [desvio, setDesvio] = useState<Paso | "">("");
+  const [copia, setCopia] = useState<Oferta | null>(null);
   const [aviso, setAviso] = useState("");
   const [enviada, setEnviada] = useState<{ correo: string; registrada: boolean } | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const puntero = useRef(false);
   const primera = useRef(true);
-  const paso = PASOS[i] ?? "sector";
+  const paso: Paso = desvio || ruta[i] || "describir";
 
   // Borrador en este navegador, por si se cierra la pestaña a medias.
   useEffect(() => {
@@ -157,7 +166,16 @@ function Publicar() {
         // Los borradores de antes del 04/11/2026 guardaban un solo vehículo como texto.
         const v = b.oferta.vehiculo;
         setOferta({ ...OFERTA_VACIA, ...b.oferta, vehiculo: Array.isArray(v) ? v : v ? [v] : [] });
-        setI(Math.min(Number(b.i) || 0, PASOS.indexOf("empresa")));
+        // Los de antes del 18/12/2026 no traen ruta: su índice era el de los pasos sin el texto delante.
+        const conRuta = Array.isArray(b.ruta) && b.ruta[0] === "describir";
+        const r: Paso[] = conRuta
+          ? (b.ruta as string[]).filter((p): p is Paso => PASOS_VALIDOS.includes(p))
+          : RUTA_COMPLETA;
+        setRuta(r);
+        setTexto(String(b.texto ?? ""));
+        setLeido(String(b.leido ?? ""));
+        setDichas(Array.isArray(b.dichas) ? b.dichas : []);
+        setI(Math.max(0, Math.min((Number(b.i) || 0) + (conRuta ? 0 : 1), r.indexOf("texto") - 1)));
       }
     } catch {
       /* sin almacenamiento */
@@ -166,11 +184,11 @@ function Publicar() {
   useEffect(() => {
     if (enviada) return;
     try {
-      localStorage.setItem(BORRADOR, JSON.stringify({ oferta, i }));
+      localStorage.setItem(BORRADOR, JSON.stringify({ oferta, i, ruta, texto, leido, dichas }));
     } catch {
       /* sin almacenamiento */
     }
-  }, [oferta, i, enviada]);
+  }, [oferta, i, ruta, texto, leido, dichas, enviada]);
 
   useEffect(() => {
     if (primera.current) {
@@ -182,7 +200,7 @@ function Publicar() {
       top: 0,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
-  }, [i, enviada]);
+  }, [i, desvio, enviada]);
 
   const cambiar = (c: Partial<Oferta>) => {
     setOferta((o) => ({ ...o, ...c }));
@@ -220,16 +238,48 @@ function Publicar() {
   }
 
   async function siguiente() {
-    const e = errorDe(paso, oferta, redaccion, contacto);
+    const e = errorDe(paso, oferta, redaccion, contacto, texto);
     setErrores(e);
     if (Object.keys(e).length) return enfocarError();
-    if (paso === "empresa" && (!redaccion || redactadaCon !== huella)) {
-      setI(i + 1);
-      await pedirRedaccion();
+    setAviso("");
+    if (desvio) {
+      // Vuelve al repaso; si el cambio deja otra tarjeta a medias (otro sector, otros vehículos), esa primero.
+      const falta = pendientesOferta(oferta, dichas).filter((p) => p !== "ventajas");
+      setDesvio(falta[0] ?? "");
       return;
     }
+    if (paso === "describir") return leer();
     if (paso === "contacto") return enviar();
     setI(i + 1);
+    if (ruta[i + 1] === "texto" && (!redaccion || redactadaCon !== huella)) await pedirRedaccion();
+  }
+
+  /** Lee el texto con la IA y deja solo las tarjetas que falten. Si falla, todas, como antes. */
+  async function leer() {
+    const t = texto.trim();
+    if (t === leido && ruta.includes("repaso")) return setI(1);
+    setOcupado("leyendo");
+    const r = await interpretarOferta(t);
+    setOcupado("");
+    if (r.ok) {
+      const l = aplicarLectura(oferta, r.oferta, dichas);
+      setOferta(l.oferta);
+      setDichas(l.dichas);
+      setLeido(t);
+      setRuta([
+        "describir",
+        ...pendientesOferta(l.oferta, l.dichas),
+        "repaso",
+        "texto",
+        "contacto",
+      ]);
+    } else {
+      setRuta(RUTA_COMPLETA);
+      setAviso(
+        r.error || "No hemos podido leerlo. Contesta las preguntas y redactamos la oferta igual.",
+      );
+    }
+    setI(1);
   }
 
   async function enviar() {
@@ -265,9 +315,11 @@ function Publicar() {
 
   const elegir = (c: Partial<Oferta>) => {
     cambiar(c);
-    if (puntero.current) {
+    // Una sola respuesta con ratón o dedo: pasa sola (no al cambiar desde el repaso).
+    if (puntero.current && !desvio) {
       puntero.current = false;
-      setTimeout(() => setI((n) => n + 1), 220);
+      const desde = i;
+      setTimeout(() => setI((n) => (n === desde ? n + 1 : n)), 220);
     }
   };
 
@@ -333,6 +385,11 @@ function Publicar() {
                 setOferta(OFERTA_VACIA);
                 setRedaccion(null);
                 setI(0);
+                setRuta(RUTA_COMPLETA);
+                setTexto("");
+                setLeido("");
+                setDichas([]);
+                setDesvio("");
                 setContacto((c) => ({ ...c, acepta: false }));
               }}
             >
@@ -348,13 +405,9 @@ function Publicar() {
     );
   }
 
-  const quedan = PASOS.length - i - 1;
+  const quedan = ruta.length - i - 1;
   const progreso =
-    quedan === 0
-      ? "Último paso"
-      : quedan === 1
-        ? "Te queda 1 pregunta"
-        : `Te quedan ${quedan} preguntas`;
+    quedan === 0 ? "Último paso" : quedan === 1 ? "Te queda 1 paso" : `Te quedan ${quedan} pasos`;
   const err = (k: keyof Errores) =>
     errores[k] ? (
       <p id={`e-${k}`} className="campo-error" role="alert">
@@ -365,19 +418,21 @@ function Publicar() {
   return (
     <Marco>
       <section className="asistente-pregunta" aria-busy={ocupado !== ""}>
-        <div className="asistente-progreso">
-          <div
-            className="barra"
-            role="progressbar"
-            aria-label="Progreso de la oferta"
-            aria-valuemin={0}
-            aria-valuemax={PASOS.length}
-            aria-valuenow={i + 1}
-          >
-            <span style={{ width: `${((i + 1) / PASOS.length) * 100}%` }} />
+        {desvio || paso === "describir" ? null : (
+          <div className="asistente-progreso">
+            <div
+              className="barra"
+              role="progressbar"
+              aria-label="Progreso de la oferta"
+              aria-valuemin={0}
+              aria-valuemax={ruta.length}
+              aria-valuenow={i + 1}
+            >
+              <span style={{ width: `${((i + 1) / ruta.length) * 100}%` }} />
+            </div>
+            <p>{progreso}</p>
           </div>
-          <p>{progreso}</p>
-        </div>
+        )}
 
         <form
           noValidate
@@ -392,11 +447,97 @@ function Publicar() {
             puntero.current = false;
           }}
         >
-          {paso === "sector" && (
+          {aviso && paso !== "texto" ? (
+            <p className="campo-error mb-6" role="alert">
+              {aviso}
+            </p>
+          ) : null}
+          {i === 1 && !desvio && ruta.includes("repaso") && paso !== "repaso" ? (
+            <p className="asistente-leido">
+              Con lo que nos has contado ya tenemos casi todo. Solo falta esto.
+            </p>
+          ) : null}
+
+          {paso === "describir" && (
             <Pregunta
               refH={titulo}
               h="¿Qué conductor buscas?"
-              sub="Publicar es gratis y no hace falta cuenta. Responde unas preguntas y redactamos la oferta por ti."
+              sub="Publicar es gratis y no hace falta cuenta. Cuéntalo con tus palabras, como se lo dirías a un compañero: te preguntamos solo lo que falte y antes de publicar revisas la oferta."
+            >
+              <Campo id="texto_libre" etiqueta="Describe el puesto" error={errores.texto_libre}>
+                <textarea
+                  id="texto_libre"
+                  name="texto_libre"
+                  className="campo campo-area"
+                  rows={6}
+                  maxLength={1500}
+                  value={texto}
+                  readOnly={ocupado === "leyendo"}
+                  placeholder="Ej.: Dos conductores de tráiler frigorífico con C+E y CAP, rutas nacionales saliendo de Arteixo. Duermen fuera entre semana. Indefinido, 2.300 € brutos al mes más dietas."
+                  aria-invalid={!!errores.texto_libre}
+                  aria-describedby={`ayuda-texto${errores.texto_libre ? " e-texto_libre" : ""}`}
+                  onChange={(e) => {
+                    setTexto(e.target.value);
+                    setErrores({});
+                  }}
+                />
+                <p id="ayuda-texto" className="campo-ayuda">
+                  Cuanto más cuentes (vehículo, zona, horario, sueldo), menos preguntas.
+                </p>
+              </Campo>
+              <button
+                type="button"
+                className="enlace mt-2"
+                disabled={ocupado !== ""}
+                onClick={() => {
+                  setErrores({});
+                  setAviso("");
+                  setRuta(RUTA_COMPLETA);
+                  setI(1);
+                }}
+              >
+                Prefiero responder las preguntas una a una
+              </button>
+            </Pregunta>
+          )}
+
+          {paso === "repaso" && (
+            <Pregunta
+              refH={titulo}
+              h="Esto es lo que hemos entendido"
+              sub="Revísalo antes de redactar la oferta. Si algo no está bien, cámbialo."
+            >
+              <dl className="repaso">
+                {repasoOferta(oferta).map((f) => (
+                  <div key={f.paso} className="repaso-fila">
+                    <dt>{f.t}</dt>
+                    <dd>
+                      <span className={f.v ? undefined : "repaso-vacio"}>
+                        {f.v || "Sin indicar"}
+                      </span>
+                      <button
+                        type="button"
+                        className="enlace"
+                        onClick={() => {
+                          setErrores({});
+                          setCopia(oferta);
+                          setDesvio(f.paso);
+                        }}
+                      >
+                        Cambiar<span className="sr-only"> {f.t.toLowerCase()}</span>
+                      </button>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Pregunta>
+          )}
+
+          {paso === "sector" && (
+            <Pregunta
+              refH={titulo}
+              h="¿De qué tipo de transporte es?"
+              sub="Responde unas preguntas y redactamos la oferta por ti."
             >
               <Opciones
                 nombre="sector"
@@ -879,34 +1020,38 @@ function Publicar() {
             </Pregunta>
           )}
 
-          {aviso && paso !== "texto" ? (
-            <p className="campo-error mt-6" role="alert">
-              {aviso}
-            </p>
-          ) : null}
-
           <div className="asistente-nav">
-            {i > 0 ? (
+            {i > 0 || desvio ? (
               <button
                 type="button"
                 className="pill pill-secondary"
+                disabled={ocupado !== ""}
                 onClick={() => {
                   setErrores({});
                   setAviso("");
-                  setI(i - 1);
+                  if (desvio) {
+                    if (copia) setOferta(copia);
+                    setDesvio("");
+                  } else setI(i - 1);
                 }}
               >
-                Atrás
+                {desvio ? "Volver sin cambiar" : "Atrás"}
               </button>
             ) : null}
             <button type="submit" className="pill pill-primary ml-auto" disabled={ocupado !== ""}>
               {ocupado === "publicando"
                 ? "Publicando…"
-                : paso === "contacto"
-                  ? "Publicar oferta"
-                  : paso === "empresa"
-                    ? "Redactar mi oferta"
-                    : "Siguiente"}
+                : ocupado === "leyendo"
+                  ? "Leyendo…"
+                  : desvio
+                    ? "Guardar y volver"
+                    : paso === "describir"
+                      ? "Continuar"
+                      : paso === "contacto"
+                        ? "Publicar oferta"
+                        : ruta[i + 1] === "texto"
+                          ? "Redactar mi oferta"
+                          : "Siguiente"}
             </button>
           </div>
         </form>

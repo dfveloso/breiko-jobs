@@ -145,6 +145,19 @@ select.campo option{background:var(--panel);color:var(--blanco)}
 .contador-btn{width:52px;height:52px;border-radius:999px;background:var(--panel);font-size:26px;line-height:1;transition:background-color .15s,transform .15s}
 .contador-btn:hover:not(:disabled){background:#17284a}.contador-btn:active:not(:disabled){transform:scale(.94)}.contador-btn:disabled{opacity:.4}
 .enlace{justify-self:start;color:var(--blanco);text-decoration:underline;font-weight:600;font-size:16px}
+/* Contarla con sus palabras y repaso de lo entendido (18/12/2026) */
+.enlace{min-height:44px}
+.enlace:disabled{opacity:.5}
+.campo-ayuda{font-size:15px;color:var(--nota)}
+.asistente-leido{margin-bottom:16px;font-size:16px;font-weight:600;color:var(--jobs)}
+.repaso{margin:0;border-radius:14px;background:var(--panel)}
+.repaso-fila{display:grid;grid-template-columns:180px minmax(0,1fr);gap:4px 20px;padding:16px 20px}
+.repaso-fila+.repaso-fila{box-shadow:0 -1px 0 var(--borde)}
+.repaso dt{font-size:15px;font-weight:600;color:var(--nota);padding-top:3px}
+.repaso dd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0;font-size:17px;color:var(--blanco);line-height:1.45;min-width:0;overflow-wrap:anywhere}
+.repaso dd .enlace{flex:none;min-height:0}
+.repaso-vacio{color:var(--nota)}
+@media (max-width:640px){.repaso-fila{grid-template-columns:minmax(0,1fr);padding:14px 16px}}
 .asistente-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:56px}
 .asistente-nav .pill{min-width:140px;transition:background-color .15s,transform .15s}
 .asistente-nav .pill:active{transform:scale(.97)}
